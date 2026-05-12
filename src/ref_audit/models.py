@@ -80,8 +80,9 @@ class ResolvedReference:
 class RationaleResult:
     support_rationale: str = ""
     evidence_snippet: str = ""
-    confidence: str = "low"
+    confidence: str = "not_assessed"
     manual_review_needed: bool = True
+    rationale_fit: str = "not_assessed"
     notes: list[str] = field(default_factory=list)
 
 
@@ -96,6 +97,7 @@ class AuditRow:
     bib_reference_text: str
     reference_exists: bool
     metadata_match: bool
+    legitimacy_status: str
     resolved_title: str
     resolved_authors: str
     resolved_year: str
@@ -109,19 +111,20 @@ class AuditRow:
     evidence_link: str
     confidence: str
     manual_review_needed: bool
+    rationale_fit: str
     notes: str
 
     @property
     def dashboard_status(self) -> str:
-        if self.reference_exists and self.metadata_match and self.confidence == "not_assessed":
-            return "rationale_skipped"
-        if self.reference_exists and self.metadata_match and not self.manual_review_needed:
-            return "verified"
-        if self.reference_exists and self.metadata_match:
-            return "evidence_review"
-        if self.reference_exists:
+        if self.legitimacy_status == "unresolved":
+            return "unresolved"
+        if self.legitimacy_status == "metadata_review":
             return "metadata_review"
-        return "unresolved"
+        if self.rationale_fit == "not_assessed":
+            return "rationale_skipped"
+        if self.manual_review_needed:
+            return "evidence_review"
+        return "verified"
 
     def to_csv_row(self) -> dict[str, str]:
         return {
@@ -134,6 +137,7 @@ class AuditRow:
             "bib_reference_text": self.bib_reference_text,
             "reference_exists": str(self.reference_exists).lower(),
             "metadata_match": str(self.metadata_match).lower(),
+            "legitimacy_status": self.legitimacy_status,
             "resolved_title": self.resolved_title,
             "resolved_authors": self.resolved_authors,
             "resolved_year": self.resolved_year,
@@ -147,5 +151,6 @@ class AuditRow:
             "evidence_link": self.evidence_link,
             "confidence": self.confidence,
             "manual_review_needed": str(self.manual_review_needed).lower(),
+            "rationale_fit": self.rationale_fit,
             "notes": self.notes,
         }

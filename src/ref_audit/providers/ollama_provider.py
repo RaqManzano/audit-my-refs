@@ -2,11 +2,10 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Any
 
 from ref_audit.http import JsonHttpClient
 from ref_audit.models import RationaleResult, ResolvedReference
-from ref_audit.providers.base import ProviderError
+from ref_audit.providers.base import ProviderError, load_shared_rationale_prompt
 
 
 class OllamaProvider:
@@ -28,21 +27,22 @@ class OllamaProvider:
                 "evidence_snippet": {"type": "string"},
                 "confidence": {"type": "string", "enum": ["low", "medium", "high"]},
                 "manual_review_needed": {"type": "boolean"},
+                "rationale_fit": {
+                    "type": "string",
+                    "enum": ["strong_fit", "partial_fit", "weak_fit"],
+                },
             },
             "required": [
                 "support_rationale",
                 "evidence_snippet",
                 "confidence",
                 "manual_review_needed",
+                "rationale_fit",
             ],
             "additionalProperties": False,
         }
         schema_text = json.dumps(schema, separators=(",", ":"))
-        system_prompt = (
-            "You are auditing a scientific citation. "
-            "Use only the supplied abstract text as evidence. "
-            "Do not claim the paper proves anything beyond the supplied abstract. "
-            "If the connection is weak or indirect, say so and set manual_review_needed to true. "
+        system_prompt = load_shared_rationale_prompt(
             f"Return only JSON matching this schema: {schema_text}"
         )
         user_prompt = (
@@ -75,4 +75,5 @@ class OllamaProvider:
             evidence_snippet=parsed["evidence_snippet"].strip(),
             confidence=parsed["confidence"],
             manual_review_needed=bool(parsed["manual_review_needed"]),
+            rationale_fit=parsed["rationale_fit"],
         )

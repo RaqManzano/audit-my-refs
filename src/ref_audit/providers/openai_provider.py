@@ -6,7 +6,7 @@ from typing import Any
 
 from ref_audit.http import JsonHttpClient
 from ref_audit.models import RationaleResult, ResolvedReference
-from ref_audit.providers.base import ProviderError
+from ref_audit.providers.base import ProviderError, load_shared_rationale_prompt
 
 
 class OpenAIResponsesProvider:
@@ -32,22 +32,22 @@ class OpenAIResponsesProvider:
                 "evidence_snippet": {"type": "string"},
                 "confidence": {"type": "string", "enum": ["low", "medium", "high"]},
                 "manual_review_needed": {"type": "boolean"},
+                "rationale_fit": {
+                    "type": "string",
+                    "enum": ["strong_fit", "partial_fit", "weak_fit"],
+                },
             },
             "required": [
                 "support_rationale",
                 "evidence_snippet",
                 "confidence",
                 "manual_review_needed",
+                "rationale_fit",
             ],
             "additionalProperties": False,
         }
 
-        instructions = (
-            "You are auditing a scientific citation. Respond in JSON only. "
-            "Use only the supplied abstract text as evidence. "
-            "Do not claim the paper proves anything beyond the supplied abstract. "
-            "If the connection is weak or indirect, say so and set manual_review_needed to true."
-        )
+        instructions = load_shared_rationale_prompt("Respond in JSON only.")
         input_payload = (
             f"Claim sentence:\n{claim_sentence}\n\n"
             f"Reference title:\n{reference.resolved_title}\n\n"
@@ -79,6 +79,7 @@ class OpenAIResponsesProvider:
             evidence_snippet=parsed["evidence_snippet"].strip(),
             confidence=parsed["confidence"],
             manual_review_needed=bool(parsed["manual_review_needed"]),
+            rationale_fit=parsed["rationale_fit"],
         )
 
     def _extract_json_payload(self, payload: dict[str, Any]) -> dict[str, Any]:

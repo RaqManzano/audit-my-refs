@@ -8,7 +8,7 @@ if str(SRC_PATH) not in sys.path:
     sys.path.insert(0, str(SRC_PATH))
 
 from ref_audit.models import ResolvedReference
-from ref_audit.providers.base import ProviderError
+from ref_audit.providers.base import ProviderError, load_shared_rationale_prompt
 from ref_audit.providers.ollama_provider import OllamaProvider
 
 
@@ -28,6 +28,7 @@ class FakeHttpClient:
                         "evidence_snippet": "The abstract supports a cautious version of the claim.",
                         "confidence": "medium",
                         "manual_review_needed": False,
+                        "rationale_fit": "partial_fit",
                     }
                 )
             }
@@ -57,11 +58,20 @@ class OllamaProviderTests(unittest.TestCase):
 
         self.assertEqual(result.confidence, "medium")
         self.assertFalse(result.manual_review_needed)
+        self.assertEqual(result.rationale_fit, "partial_fit")
         self.assertEqual(client.last_url, "http://localhost:11434/api/chat")
         self.assertEqual(client.last_body["model"], "gemma3:4b")
         self.assertFalse(client.last_body["stream"])
         self.assertEqual(client.last_body["options"]["temperature"], 0)
-        self.assertIn("support_rationale", client.last_body["format"]["properties"])
+        self.assertIn("rationale_fit", client.last_body["format"]["properties"])
+        self.assertIn("Citation Rationale Audit", client.last_body["messages"][0]["content"])
+        self.assertIn("Return only JSON matching this schema:", client.last_body["messages"][0]["content"])
+
+    def test_loads_shared_markdown_prompt(self) -> None:
+        prompt = load_shared_rationale_prompt("Respond in JSON only.")
+        self.assertIn("Citation Rationale Audit", prompt)
+        self.assertIn("Respond in JSON only.", prompt)
+        self.assertNotIn("{{FORMAT_INSTRUCTIONS}}", prompt)
 
     def test_wraps_http_failures(self) -> None:
         provider = OllamaProvider(model_name="gemma3:4b", http_client=FailingHttpClient())

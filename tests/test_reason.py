@@ -18,6 +18,7 @@ class FakeProvider:
             evidence_snippet="Association relevant to the claim.",
             confidence="medium",
             manual_review_needed=False,
+            rationale_fit="partial_fit",
         )
 
 
@@ -31,6 +32,7 @@ class ReasonTests(unittest.TestCase):
         resolved = ResolvedReference(citation_key="x", reference_exists=True, metadata_match=True)
         result = build_rationale("Claim.", resolved, FakeProvider())
         self.assertTrue(result.manual_review_needed)
+        self.assertEqual(result.rationale_fit, "not_assessed")
 
     def test_uses_provider_when_abstract_exists(self) -> None:
         resolved = ResolvedReference(
@@ -42,6 +44,7 @@ class ReasonTests(unittest.TestCase):
         result = build_rationale("Claim.", resolved, FakeProvider())
         self.assertEqual(result.confidence, "medium")
         self.assertFalse(result.manual_review_needed)
+        self.assertEqual(result.rationale_fit, "partial_fit")
 
     def test_converts_provider_failures_to_manual_review(self) -> None:
         resolved = ResolvedReference(
@@ -52,6 +55,7 @@ class ReasonTests(unittest.TestCase):
         )
         result = build_rationale("Claim.", resolved, FailingProvider())
         self.assertTrue(result.manual_review_needed)
+        self.assertEqual(result.rationale_fit, "not_assessed")
         self.assertIn("Provider failed", result.notes[0])
 
 

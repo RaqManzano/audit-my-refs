@@ -4,6 +4,9 @@ from ref_audit.models import RationaleResult, ResolvedReference
 from ref_audit.providers.base import ProviderError, RationaleProvider
 
 
+NOT_ASSESSED = "not_assessed"
+
+
 def build_rationale(
     claim_sentence: str,
     reference: ResolvedReference,
@@ -13,8 +16,9 @@ def build_rationale(
         return RationaleResult(
             support_rationale="",
             evidence_snippet="",
-            confidence="low",
+            confidence=NOT_ASSESSED,
             manual_review_needed=True,
+            rationale_fit=NOT_ASSESSED,
             notes=["Reference could not be resolved."],
         )
 
@@ -22,8 +26,9 @@ def build_rationale(
         return RationaleResult(
             support_rationale="",
             evidence_snippet="",
-            confidence="low",
+            confidence=NOT_ASSESSED,
             manual_review_needed=True,
+            rationale_fit=NOT_ASSESSED,
             notes=["No abstract text was available for rationale generation."],
         )
 
@@ -31,8 +36,9 @@ def build_rationale(
         return RationaleResult(
             support_rationale="",
             evidence_snippet="",
-            confidence="low",
+            confidence=NOT_ASSESSED,
             manual_review_needed=True,
+            rationale_fit=NOT_ASSESSED,
             notes=["No model provider was configured."],
         )
 
@@ -42,7 +48,8 @@ def build_rationale(
         return RationaleResult(
             support_rationale="",
             evidence_snippet="",
-            confidence="low",
+            confidence=NOT_ASSESSED,
             manual_review_needed=True,
+            rationale_fit=NOT_ASSESSED,
             notes=[str(error)],
         )
