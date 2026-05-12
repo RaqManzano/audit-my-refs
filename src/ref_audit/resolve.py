@@ -25,6 +25,17 @@ def first_author_last_name(author_field: str) -> str:
     return normalize_text(parts[-1] if parts else "")
 
 
+def discover_default_pdf_dirs(home: Path | None = None) -> list[Path]:
+    base = home or Path.home()
+    candidates = [
+        base / "Zotero" / "storage",
+        base / "Documents" / "Zotero" / "storage",
+        base / "Mendeley Desktop",
+        base / "Documents" / "Mendeley Desktop",
+    ]
+    return [path for path in candidates if path.exists() and path.is_dir()]
+
+
 class CrossrefClient:
     def __init__(self, http_client: JsonHttpClient | None = None) -> None:
         self.http_client = http_client or JsonHttpClient()
@@ -79,9 +90,18 @@ class EuropePMCClient:
 
 
 class PdfMatcher:
-    def __init__(self, pdf_dir: Path | None) -> None:
+    def __init__(self, pdf_dir: Path | None, search_dirs: list[Path] | None = None, home: Path | None = None) -> None:
         self.pdf_dir = pdf_dir
-        self.pdf_paths = list(pdf_dir.rglob("*.pdf")) if pdf_dir and pdf_dir.exists() else []
+        if search_dirs is not None:
+            self.search_dirs = [path for path in search_dirs if path.exists() and path.is_dir()]
+        elif pdf_dir and pdf_dir.exists():
+            self.search_dirs = [pdf_dir]
+        else:
+            self.search_dirs = discover_default_pdf_dirs(home)
+
+        self.pdf_paths: list[Path] = []
+        for search_dir in self.search_dirs:
+            self.pdf_paths.extend(search_dir.rglob("*.pdf"))
 
     def match(self, citation_key: str, entry: BibEntry, resolved: ResolvedReference) -> str:
         if not self.pdf_paths:
@@ -145,13 +165,30 @@ class MetadataResolver:
             resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, resolved)
             return resolved
 
+        if entry.doi:
+            doi_match = self._match_by_doi(entry.doi, candidates)
+            if doi_match:
+                resolved = self._from_crossref(citation_key, entry, doi_match)
+                resolved.metadata_match = self._metadata_match(entry, resolved)
+                self._enrich(resolved, entry)
+                resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, resolved)
+                return resolved
+
+        exact_match = self._match_by_exact_metadata(entry, candidates)
+        if exact_match:
+            resolved = self._from_crossref(citation_key, entry, exact_match)
+            resolved.metadata_match = self._metadata_match(entry, resolved)
+            self._enrich(resolved, entry)
+            resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, resolved)
+            return resolved
+
         scored_candidates = [
             (self._score_candidate(entry, candidate), candidate) for candidate in candidates
         ]
         scored_candidates.sort(key=lambda item: item[0], reverse=True)
         top_score, top_candidate = scored_candidates[0]
         second_score = scored_candidates[1][0] if len(scored_candidates) > 1 else 0.0
-        if top_score < 0.65 or second_score >= top_score - 0.1:
+        if top_score < 0.7 or second_score >= top_score - 0.03:
             resolved = ResolvedReference(
                 citation_key=citation_key,
                 notes=["Reference resolution was ambiguous."],
@@ -164,6 +201,43 @@ class MetadataResolver:
         self._enrich(resolved, entry)
         resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, resolved)
         return resolved
+
+    def _match_by_doi(self, doi: str, candidates: list[dict]) -> dict | None:
+        normalized_doi = doi.strip().lower()
+        for candidate in candidates:
+            candidate_doi = str(candidate.get("DOI", "")).strip().lower()
+            if candidate_doi and candidate_doi == normalized_doi:
+                return candidate
+        return None
+
+    def _match_by_exact_metadata(self, entry: BibEntry, candidates: list[dict]) -> dict | None:
+        entry_title = normalize_text(entry.get("title"))
+        entry_author = first_author_last_name(entry.get("author"))
+        entry_year = entry.get("year")
+        exact_matches: list[dict] = []
+
+        for candidate in candidates:
+            candidate_title = normalize_text((candidate.get("title") or [""])[0])
+            candidate_author = ""
+            if candidate.get("author"):
+                candidate_author = normalize_text(candidate["author"][0].get("family", ""))
+
+            candidate_year = ""
+            issued = candidate.get("issued", {}).get("date-parts", [])
+            if issued and issued[0]:
+                candidate_year = str(issued[0][0])
+
+            if (
+                entry_title
+                and candidate_title == entry_title
+                and candidate_author == entry_author
+                and candidate_year == entry_year
+            ):
+                exact_matches.append(candidate)
+
+        if len(exact_matches) == 1:
+            return exact_matches[0]
+        return None
 
     def _enrich(self, resolved: ResolvedReference, entry: BibEntry) -> None:
         record = self.europe_pmc.enrich(doi=resolved.doi or entry.doi, pmid=resolved.pmid or entry.pmid, title=resolved.resolved_title)

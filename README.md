@@ -23,17 +23,29 @@ If you want model-generated rationales with the OpenAI backend, set:
 export OPENAI_API_KEY="your_api_key_here"
 ```
 
+For a local no-API-cost model backend, install Ollama and pull a model such as:
+
+```bash
+ollama pull gemma3:4b
+```
+
 ## Usage
 
 ```bash
 audit-my-refs audit \
   --manuscript draft.qmd \
   --bib references.bib \
-  --pdf-dir refs_pdfs/ \
   --out-dir output/ \
-  --model-provider openai \
-  --model-name gpt-5.4-mini
+  --model-provider ollama \
+  --model-name gemma3:4b
 ```
+
+If `--pdf-dir` is omitted, the tool will try common local-library roots first:
+
+- `$HOME/Zotero/storage`
+- `$HOME/Documents/Zotero/storage`
+- `$HOME/Mendeley Desktop`
+- `$HOME/Documents/Mendeley Desktop`
 
 To skip rationale generation and only run deterministic verification:
 
@@ -71,6 +83,8 @@ Important output columns:
 - Paywalled and unavailable full text limit evidence quality.
 - Local PDFs are linked when available, but they are not machine-read in v1.
 - Ambiguous metadata matches are flagged for manual review rather than forced into a guess.
+- If you run with `--model-provider none`, rationale fields are intentionally skipped and the report will say so explicitly.
+- If `--pdf-dir` is omitted, PDF discovery relies on common Zotero and Mendeley folder conventions and may miss custom library locations.
 
 ## Project structure
 
@@ -89,6 +103,15 @@ pixi run test
 
 ## Manual test
 
+There are now four manual smoke-test modes:
+
+- `pixi run manual-test`: deterministic reference resolution only
+- `pixi run manual-test-pdf`: deterministic resolution plus local PDF linking
+- `pixi run manual-test-llm`: resolution plus OpenAI rationale generation
+- `pixi run manual-test-llm-pdf`: resolution, OpenAI rationale generation, and local PDF linking
+- `pixi run manual-test-ollama`: resolution plus local Ollama rationale generation
+- `pixi run manual-test-ollama-pdf`: resolution, local Ollama rationale generation, and local PDF linking
+
 Run the built-in deterministic sample:
 
 ```bash
@@ -100,10 +123,56 @@ This writes:
 - `manual_test_output/results.csv`
 - `manual_test_output/report.md`
 
-To test local PDF matching:
+To test local PDF matching, place PDFs in [examples/reference_pdfs/README.md](/Users/manzan01/githubRepos/ai_agent/examples/reference_pdfs/README.md):
 
 ```bash
-mkdir -p test_pdfs
-touch test_pdfs/smith2020.pdf
+touch examples/reference_pdfs/bhattacharyya2023.pdf
 pixi run manual-test-pdf
 ```
+
+To test the LLM-backed rationale path:
+
+```bash
+export OPENAI_API_KEY="your_api_key_here"
+pixi run manual-test-llm
+```
+
+To test LLM plus local PDF linking together:
+
+```bash
+export OPENAI_API_KEY="your_api_key_here"
+pixi run manual-test-llm-pdf
+```
+
+To test with a local Ollama model instead of a paid API:
+
+```bash
+ollama pull gemma3:4b
+pixi run manual-test-ollama
+```
+
+To test Ollama plus local PDF linking together:
+
+```bash
+touch examples/reference_pdfs/bhattacharyya2023.pdf
+ollama pull gemma3:4b
+pixi run manual-test-ollama-pdf
+```
+
+Expected output directories:
+
+- `manual_test_output/`
+- `manual_test_output_pdf/`
+- `manual_test_output_llm/`
+- `manual_test_output_llm_pdf/`
+- `manual_test_output_ollama/`
+- `manual_test_output_ollama_pdf/`
+
+Important note:
+
+- `tests/fixtures/` contains mocked-test data and is not meant to be a realistic live API demo.
+- `pixi run manual-test` now uses `examples/readme_demo.qmd` and `examples/readme_demo.bib`, which contain literature references used by the project documentation.
+- The repository includes `examples/reference_pdfs/` as a dedicated local-PDF drop folder for smoke tests.
+- If you previously ran an older demo, remove the corresponding `manual_test_output*` directory before rerunning so stale cached API responses do not confuse the results.
+- The `manual-test-llm*` tasks require `OPENAI_API_KEY` to be set.
+- The `manual-test-ollama*` tasks require a running local Ollama instance and a pulled model such as `gemma3:4b`.

@@ -11,7 +11,13 @@ from ref_audit.reason import build_rationale
 from ref_audit.report import write_report, write_results_csv
 from ref_audit.resolve import CrossrefClient, EuropePMCClient, MetadataResolver, PdfMatcher
 from ref_audit.http import JsonHttpClient
-from ref_audit.providers import OpenAIResponsesProvider, ProviderError, RationaleProvider
+from ref_audit.providers import (
+    DisabledRationaleProvider,
+    OllamaProvider,
+    OpenAIResponsesProvider,
+    ProviderError,
+    RationaleProvider,
+)
 
 
 @dataclass(slots=True)
@@ -67,7 +73,9 @@ class AuditPipeline:
     def _build_provider(self) -> RationaleProvider | None:
         provider_name = self.config.model_provider.lower()
         if provider_name == "none":
-            return None
+            return DisabledRationaleProvider(
+                "Rationale generation was skipped because --model-provider none was used."
+            )
         if provider_name == "openai":
             try:
                 return OpenAIResponsesProvider(
@@ -75,7 +83,14 @@ class AuditPipeline:
                     http_client=JsonHttpClient(cache=self.cache),
                 )
             except ProviderError:
-                return None
+                return DisabledRationaleProvider(
+                    "OpenAI rationale generation is unavailable. Set OPENAI_API_KEY or use --model-provider none."
+                )
+        if provider_name == "ollama":
+            return OllamaProvider(
+                model_name=self.config.model_name,
+                http_client=JsonHttpClient(),
+            )
         raise ValueError(f"Unsupported model provider: {self.config.model_provider}")
 
     def _row_for_missing_entry(self, mention: CitationMention) -> AuditRow:

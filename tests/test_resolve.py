@@ -107,6 +107,20 @@ class ResolveTests(unittest.TestCase):
             self.assertTrue(resolved.local_pdf_available)
             self.assertEqual(Path(resolved.reference_link), pdf_path.resolve())
 
+    def test_discovers_default_zotero_storage_when_no_pdf_dir_is_passed(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            home = Path(temp_dir)
+            pdf_path = home / "Zotero" / "storage" / "ABCD1234" / "smith2020.pdf"
+            pdf_path.parent.mkdir(parents=True)
+            pdf_path.write_text("placeholder", encoding="utf-8")
+
+            matcher = PdfMatcher(None, home=home)
+            resolver = MetadataResolver(crossref=FakeCrossref(), europe_pmc=FakeEuropePMC(), pdf_matcher=matcher)
+            resolved = resolver.resolve_entry("smith2020", self.entries["smith2020"])
+
+            self.assertTrue(resolved.local_pdf_available)
+            self.assertEqual(Path(resolved.reference_link), pdf_path.resolve())
+
 
 if __name__ == "__main__":
     unittest.main()

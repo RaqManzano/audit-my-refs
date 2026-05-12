@@ -1,4 +1,11 @@
-from ref_audit.providers.base import ProviderError, RationaleProvider
+from ref_audit.providers.base import DisabledRationaleProvider, ProviderError, RationaleProvider
+from ref_audit.providers.ollama_provider import OllamaProvider
 from ref_audit.providers.openai_provider import OpenAIResponsesProvider
 
-__all__ = ["OpenAIResponsesProvider", "ProviderError", "RationaleProvider"]
+__all__ = [
+    "DisabledRationaleProvider",
+    "OllamaProvider",
+    "OpenAIResponsesProvider",
+    "ProviderError",
+    "RationaleProvider",
+]

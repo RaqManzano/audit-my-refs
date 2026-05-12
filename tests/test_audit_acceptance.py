@@ -94,6 +94,8 @@ class AuditAcceptanceTests(unittest.TestCase):
             self.assertEqual(len(rows), 4)
             self.assertTrue((out_dir / "results.csv").exists())
             self.assertTrue((out_dir / "report.md").exists())
+            self.assertTrue((out_dir / "charts" / "overview.svg").exists())
+            self.assertTrue((out_dir / "charts" / "confidence.svg").exists())
             self.assertTrue(rows[0].reference_link.endswith("smith2020.pdf"))
             self.assertTrue(rows[-1].manual_review_needed)
 

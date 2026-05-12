@@ -1,4 +1,4 @@
-[project]
+[workspace]
 name = "audit-my-refs"
 version = "0.1.0"
 description = "Semi-automated citation audit tool for Quarto and R Markdown manuscripts"
@@ -14,5 +14,9 @@ audit-my-refs = { path = ".", editable = true }
 
 [tasks]
 test = "python -m unittest discover -s tests -v"
-manual-test = "audit-my-refs audit --manuscript tests/fixtures/sample.qmd --bib tests/fixtures/references.bib --out-dir manual_test_output --model-provider none"
-manual-test-pdf = "audit-my-refs audit --manuscript tests/fixtures/sample.qmd --bib tests/fixtures/references.bib --pdf-dir test_pdfs --out-dir manual_test_output_pdf --model-provider none"
+manual-test = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --out-dir manual_test_output --model-provider none"
+manual-test-pdf = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --pdf-dir examples/reference_pdfs --out-dir manual_test_output_pdf --model-provider none"
+manual-test-llm = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --out-dir manual_test_output_llm --model-provider openai --model-name gpt-5.4-mini"
+manual-test-llm-pdf = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --pdf-dir examples/reference_pdfs --out-dir manual_test_output_llm_pdf --model-provider openai --model-name gpt-5.4-mini"
+manual-test-ollama = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --out-dir manual_test_output_ollama --model-provider ollama --model-name gemma3:4b"
+manual-test-ollama-pdf = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --pdf-dir examples/reference_pdfs --out-dir manual_test_output_ollama_pdf --model-provider ollama --model-name gemma3:4b"

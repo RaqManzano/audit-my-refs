@@ -1,0 +1,5 @@
+# README Literature Demo
+
+Studies have found that large language models can generate fabricated or inaccurate scholarly references, especially in biomedical or review-oriented contexts @bhattacharyya2023; @chelli2024.
+
+These findings motivate a workflow in which reference existence is checked deterministically before any model-generated support rationale is considered @bhattacharyya2023.

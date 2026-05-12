@@ -17,8 +17,17 @@ def build_parser() -> argparse.ArgumentParser:
     audit_parser.add_argument("--manuscript", required=True, type=Path, help="Path to a .qmd or .Rmd manuscript.")
     audit_parser.add_argument("--bib", required=True, type=Path, help="Path to a BibTeX bibliography file.")
     audit_parser.add_argument("--out-dir", required=True, type=Path, help="Directory for results.csv and report.md.")
-    audit_parser.add_argument("--pdf-dir", type=Path, default=None, help="Optional directory containing local reference PDFs.")
-    audit_parser.add_argument("--model-provider", default="openai", help="Model backend to use. Use 'none' to skip rationale generation.")
+    audit_parser.add_argument(
+        "--pdf-dir",
+        type=Path,
+        default=None,
+        help="Optional directory containing local reference PDFs. If omitted, common Zotero and Mendeley folders are searched.",
+    )
+    audit_parser.add_argument(
+        "--model-provider",
+        default="openai",
+        help="Model backend to use. Supported: openai, ollama, none.",
+    )
     audit_parser.add_argument("--model-name", default="gpt-5.4-mini", help="Model name for the selected provider.")
     audit_parser.add_argument("--cache-dir", type=Path, default=None, help="Optional cache directory for API responses.")
     return parser
