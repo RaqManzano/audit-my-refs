@@ -31,6 +31,7 @@ It also supports a more realistic workflow for users who want to adapt the repor
 - Report generation is more modular and easier to maintain.
 - Users can provide their own Quarto templates without changing the audit pipeline.
 - The default dashboard can evolve visually without forcing changes to the underlying audit logic.
+- Bundled visual assets should be documented transparently when they come from third-party open-source sources; the default question-card SVG icons are taken from Tabler Icons under the MIT license.
 - The output contract now includes a structured intermediate artifact, `report_data.json`, in addition to the final `report.html`.
 
 ## References

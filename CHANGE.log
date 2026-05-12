@@ -1,0 +1,40 @@
+2026-05-12
+
+Refactor reports into template-driven Quarto dashboards
+Commit: f6776e6
+Rationale:
+- Decoupled audit data generation from presentation so the report can be redesigned without changing core pipeline logic.
+- Added a bundled Quarto template plus CSS/JS assets and support for custom report templates.
+- Switched report outputs to `results.csv`, `report_data.json`, `report.qmd`, and `report.html`.
+- Improved dashboard behavior by copying template assets into the output directory, suppressing duplicate title rendering, and removing noisy explainer sections from the default view.
+- Cleaned citation table behavior so search/filtering does not accidentally match unrelated in-text citation keys from the same sentence.
+
+Share citation rationale prompts across model providers
+Commit: 2650535
+Rationale:
+- Moved the rationale-check instructions into a shared Markdown prompt so OpenAI and Ollama use the same scientific guidance.
+- Reduced duplication across providers and made prompt editing easier for future tuning.
+- Kept provider-specific logic limited to transport and output-format requirements.
+
+Stabilize Pixi report tooling and improve demo fixtures
+Commit: c10ec3d
+Rationale:
+- Added Quarto and Jupyter to the Pixi environment and pinned Pixi to Python 3.12 for more reliable solver and notebook-stack behavior.
+- Fixed certificate-related live API lookup issues inside Pixi and aligned the docs with the new environment requirements.
+- Improved the demo manuscript so LLM-backed runs include at least one intentionally over-claimed citation, making weak-fit behavior visible in the report.
+- Updated README guidance so the report/template workflow and smoke-test expectations are documented.
+
+Notes:
+- This log is meant to capture change rationale that is broader than inline code comments and easier to scan than commit diffs.
+
+Interactive citation table now uses `itables`
+Rationale:
+- Replaced the custom JavaScript filtering layer with an `itables`-backed interactive table to simplify the report implementation and rely on a table library purpose-built for search, sorting, and filtering.
+- Kept the rest of the dashboard layout in Quarto/CSS so the presentation remains modular.
+
+Visual refinement of the default dashboard
+Rationale:
+- Replaced the placeholder emoji-style question-card icons with bundled SVG assets so the dashboard uses cleaner, more consistent visuals.
+- Documented that the bundled question-card icons come from the open-source Tabler Icons project under the MIT license, so the asset provenance is explicit in the repository.
+- Tightened and reordered the interactive citation table so the review workflow is clearer: title and claim are separated, links are consolidated, and deterministic-only rows read as clear rather than incorrectly implying review failure.
+- Adjusted table layout and report width to reduce wasted space and improve readability on wide screens.

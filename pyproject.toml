@@ -27,4 +27,4 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-ref_audit = ["templates/*.qmd", "templates/*.css", "prompts/*.md"]
+ref_audit = ["templates/*.qmd", "templates/*.css", "templates/*.svg", "prompts/*.md"]

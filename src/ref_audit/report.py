@@ -192,7 +192,7 @@ def _prepare_template_source(template_text: str, *, report_data_path: Path) -> s
 
 
 def _copy_template_assets(template_dir: Path, output_dir: Path) -> None:
-    for pattern in ("*.css", "*.js", "*.html"):
+    for pattern in ("*.css", "*.js", "*.html", "*.svg"):
         for asset in template_dir.glob(pattern):
             shutil.copy2(asset, output_dir / asset.name)
 

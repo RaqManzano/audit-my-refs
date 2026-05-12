@@ -90,7 +90,7 @@ def render_question_panels(data: dict[str, object]) -> str:
     legitimacy_html = (
         '<article class="question-card">'
         '<header class="question-card-header">'
-        '<div class="question-icon legitimacy">🛡️</div>'
+        '<div class="question-icon legitimacy"><img src="icon-legitimacy.svg" alt="Legitimacy icon"></div>'
         '<div>'
         '<h2>Are references legitimate?</h2>'
         '<p>Do the citations point to real, identifiable sources?</p>'
@@ -110,7 +110,7 @@ def render_question_panels(data: dict[str, object]) -> str:
     fit_html = (
         '<article class="question-card">'
         '<header class="question-card-header">'
-        '<div class="question-icon fit">🧭</div>'
+        '<div class="question-icon fit"><img src="icon-rationale.svg" alt="Rationale icon"></div>'
         '<div>'
         '<h2>Do they fit the rationale?</h2>'
         '<p>Do the sources adequately support the cited claim?</p>'
@@ -259,6 +259,11 @@ def _interactive_table_html(records: list[dict[str, str]]) -> str:
             order=[],
             autoWidth=False,
             pageLength=200,
+            columnDefs=[
+                {"targets": 2, "width": "9%"},
+                {"targets": 3, "width": "10%"},
+                {"targets": 4, "width": "8%"},
+            ],
             layout={"topStart": "search", "topEnd": None, "bottomStart": "info", "bottomEnd": None},
             style={"width": "100%"},
         )

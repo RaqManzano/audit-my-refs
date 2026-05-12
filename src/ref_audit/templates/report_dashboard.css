@@ -18,7 +18,7 @@ body {
   color: var(--cqr-text);
 }
 main.content {
-  max-width: 1160px;
+  max-width: min(1660px, calc(100vw - 3rem));
 }
 .cqr-hero,
 .question-grid,
@@ -115,6 +115,11 @@ main.content {
 }
 .question-icon.legitimacy { background: #eaf8ef; }
 .question-icon.fit { background: #eaf2ff; }
+.question-icon img {
+  width: 26px;
+  height: 26px;
+  display: block;
+}
 .question-card-body {
   display: grid;
   grid-template-columns: 220px 1fr;
@@ -512,4 +517,31 @@ main.content {
   background: #f1f4f7;
   color: #59667d;
   border-color: #d9dee5;
+}
+
+.refined-table table.dataTable th:nth-child(3),
+.refined-table table.dataTable th:nth-child(4),
+.refined-table table.dataTable th:nth-child(5),
+.refined-table table.dataTable td:nth-child(3),
+.refined-table table.dataTable td:nth-child(4),
+.refined-table table.dataTable td:nth-child(5) {
+  width: 1%;
+  white-space: nowrap;
+}
+.refined-table .status-pill {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.95rem;
+}
+
+.refined-table table.dataTable thead tr:nth-child(2) th:nth-child(3) .dt-column-search,
+.refined-table table.dataTable thead tr:nth-child(2) th:nth-child(4) .dt-column-search,
+.refined-table table.dataTable thead tr:nth-child(2) th:nth-child(5) .dt-column-search {
+  width: 7.25rem !important;
+  min-width: 7.25rem !important;
+  max-width: 7.25rem !important;
+}
+.refined-table table.dataTable thead tr:nth-child(1) th:nth-child(3),
+.refined-table table.dataTable thead tr:nth-child(1) th:nth-child(4),
+.refined-table table.dataTable thead tr:nth-child(1) th:nth-child(5) {
+  max-width: 8rem;
 }

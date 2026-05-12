@@ -265,6 +265,8 @@ class ReportTests(unittest.TestCase):
                 )
 
             self.assertTrue((out_dir / "report_dashboard.css").exists())
+            self.assertTrue((out_dir / "icon-legitimacy.svg").exists())
+            self.assertTrue((out_dir / "icon-rationale.svg").exists())
 
 
 if __name__ == "__main__":

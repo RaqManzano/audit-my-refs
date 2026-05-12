@@ -111,7 +111,14 @@ Important output columns now include:
 - `src/ref_audit/resolve.py`: Crossref, Europe PMC, and local PDF resolution
 - `src/ref_audit/providers/`: provider interface plus Ollama and OpenAI backends
 - `src/ref_audit/dashboard_template.py`: helper functions used by the bundled Quarto template
-- `src/ref_audit/templates/`: bundled default Quarto template and its CSS/JS assets
+- `src/ref_audit/templates/`: bundled default Quarto template and its dashboard assets
+
+## Bundled dashboard assets
+
+- The default dashboard includes bundled SVG icons for the top question cards.
+- These icons were taken from `Tabler Icons`, which are open source and distributed under the `MIT` license.
+- The current bundled files are `src/ref_audit/templates/icon-legitimacy.svg` and `src/ref_audit/templates/icon-rationale.svg`.
+- This is documented explicitly to keep the report assets transparent and attributable.
 
 ## Testing
 
