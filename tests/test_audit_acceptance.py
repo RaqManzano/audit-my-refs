@@ -2,6 +2,7 @@ import csv
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 import sys
 
 SRC_PATH = Path(__file__).resolve().parents[1] / "src"
@@ -59,6 +60,7 @@ class FakeProvider:
             evidence_snippet=reference.abstract_text.split(".")[0] + ".",
             confidence="medium",
             manual_review_needed=False,
+            rationale_fit="partial_fit",
         )
 
 
@@ -89,15 +91,20 @@ class AuditAcceptanceTests(unittest.TestCase):
                 resolver=resolver,
                 provider=FakeProvider(),
             )
-            rows = pipeline.run()
+
+            def fake_render(*, template_source: Path, output_dir: Path, output_html_name: str, report_data_path: Path) -> None:
+                self.assertTrue(report_data_path.exists())
+                (output_dir / output_html_name).write_text("<html>dashboard</html>", encoding="utf-8")
+
+            with patch("ref_audit.report._render_quarto_template", side_effect=fake_render):
+                rows = pipeline.run()
 
             self.assertEqual(len(rows), 4)
             self.assertTrue((out_dir / "results.csv").exists())
             self.assertTrue((out_dir / "report.qmd").exists())
             self.assertTrue((out_dir / "report.html").exists())
+            self.assertTrue((out_dir / "report_data.json").exists())
             self.assertFalse((out_dir / "report.md").exists())
-            self.assertTrue((out_dir / "charts" / "status_overview.svg").exists())
-            self.assertTrue((out_dir / "charts" / "confidence_overview.svg").exists())
             self.assertTrue(rows[0].reference_link.endswith("smith2020.pdf"))
             self.assertTrue(rows[-1].manual_review_needed)
 
@@ -106,10 +113,8 @@ class AuditAcceptanceTests(unittest.TestCase):
             self.assertEqual(len(csv_rows), 4)
             self.assertTrue(csv_rows[0]["manuscript_link"].endswith(":8"))
             self.assertEqual(csv_rows[2]["confidence"], "medium")
-            report_qmd = (out_dir / "report.qmd").read_text(encoding="utf-8")
-            self.assertIn("# Citations", report_qmd)
-            self.assertIn("Rationale skipped", report_qmd)
-            self.assertNotIn("Attention Needed", report_qmd)
+            self.assertEqual(csv_rows[0]["legitimacy_status"], "legitimate")
+            self.assertEqual(csv_rows[2]["rationale_fit"], "partial_fit")
 
 
 if __name__ == "__main__":

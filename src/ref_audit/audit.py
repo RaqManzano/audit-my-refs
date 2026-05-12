@@ -30,6 +30,7 @@ class AuditConfig:
     model_name: str = "gpt-5.4-mini"
     cache_dir: Path | None = None
     model_timeout: int = 180
+    report_template: Path | None = None
 
 
 class AuditPipeline:
@@ -60,7 +61,14 @@ class AuditPipeline:
             rows.append(self._build_row(mention, entry, resolved, rationale))
 
         write_results_csv(rows, self.config.out_dir / "results.csv")
-        write_report(rows, self.config.manuscript_path, self.config.bib_path, self.config.out_dir / "report.qmd")
+        write_report(
+            rows,
+            self.config.manuscript_path,
+            self.config.bib_path,
+            self.config.out_dir / "report.qmd",
+            template_path=self.config.report_template,
+            rationale_evaluation_active=self._rationale_evaluation_active(),
+        )
         return rows
 
     def _build_resolver(self) -> MetadataResolver:
@@ -94,6 +102,9 @@ class AuditPipeline:
             )
         raise ValueError(f"Unsupported model provider: {self.config.model_provider}")
 
+    def _rationale_evaluation_active(self) -> bool:
+        return not isinstance(self.provider, DisabledRationaleProvider)
+
     def _row_for_missing_entry(self, mention: CitationMention) -> AuditRow:
         return AuditRow(
             sentence_id=mention.sentence_id,
@@ -105,6 +116,7 @@ class AuditPipeline:
             bib_reference_text="",
             reference_exists=False,
             metadata_match=False,
+            legitimacy_status="unresolved",
             resolved_title="",
             resolved_authors="",
             resolved_year="",
@@ -116,8 +128,9 @@ class AuditPipeline:
             support_rationale="",
             evidence_snippet="",
             evidence_link="",
-            confidence="low",
+            confidence="not_assessed",
             manual_review_needed=True,
+            rationale_fit="not_assessed",
             notes="Citation key not found in the bibliography file.",
         )
 
@@ -129,6 +142,7 @@ class AuditPipeline:
         rationale: RationaleResult,
     ) -> AuditRow:
         notes = list(resolved.notes) + list(rationale.notes)
+        legitimacy_status = _derive_legitimacy_status(resolved)
         return AuditRow(
             sentence_id=mention.sentence_id,
             sentence_text=mention.sentence_text,
@@ -139,6 +153,7 @@ class AuditPipeline:
             bib_reference_text=format_bib_reference(entry),
             reference_exists=resolved.reference_exists,
             metadata_match=resolved.metadata_match,
+            legitimacy_status=legitimacy_status,
             resolved_title=resolved.resolved_title,
             resolved_authors="; ".join(resolved.resolved_authors),
             resolved_year=resolved.resolved_year,
@@ -151,6 +166,15 @@ class AuditPipeline:
             evidence_snippet=rationale.evidence_snippet,
             evidence_link=resolved.evidence_link,
             confidence=rationale.confidence,
-            manual_review_needed=rationale.manual_review_needed or not resolved.metadata_match,
+            manual_review_needed=rationale.manual_review_needed or legitimacy_status != "legitimate",
+            rationale_fit=rationale.rationale_fit,
             notes=" ".join(note.strip() for note in notes if note.strip()),
         )
+
+
+def _derive_legitimacy_status(resolved: ResolvedReference) -> str:
+    if resolved.reference_exists and resolved.metadata_match:
+        return "legitimate"
+    if resolved.reference_exists:
+        return "metadata_review"
+    return "unresolved"

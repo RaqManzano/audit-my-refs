@@ -16,7 +16,12 @@ def build_parser() -> argparse.ArgumentParser:
     audit_parser = subparsers.add_parser("audit", help="Run a citation audit.")
     audit_parser.add_argument("--manuscript", required=True, type=Path, help="Path to a .qmd or .Rmd manuscript.")
     audit_parser.add_argument("--bib", required=True, type=Path, help="Path to a BibTeX bibliography file.")
-    audit_parser.add_argument("--out-dir", required=True, type=Path, help="Directory for results.csv, report.qmd, and report.html.")
+    audit_parser.add_argument(
+        "--out-dir",
+        required=True,
+        type=Path,
+        help="Directory for results.csv, report_data.json, report.qmd, and report.html.",
+    )
     audit_parser.add_argument(
         "--pdf-dir",
         type=Path,
@@ -34,6 +39,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=180,
         help="HTTP timeout in seconds for model provider requests. Increase this for slower local models.",
+    )
+    audit_parser.add_argument(
+        "--report-template",
+        type=Path,
+        default=None,
+        help="Optional path to a custom Quarto report template (.qmd).",
     )
     audit_parser.add_argument("--cache-dir", type=Path, default=None, help="Optional cache directory for API responses.")
     return parser
@@ -54,6 +65,7 @@ def main(argv: list[str] | None = None) -> int:
         model_name=args.model_name,
         cache_dir=args.cache_dir,
         model_timeout=args.model_timeout,
+        report_template=args.report_template,
     )
     AuditPipeline(config).run()
     return 0

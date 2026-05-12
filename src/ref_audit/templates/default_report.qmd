@@ -1,0 +1,44 @@
+---
+title: "Citation Quality Report"
+format:
+  html:
+    theme: cosmo
+    toc: false
+    title-block: false
+    css: report_dashboard.css
+    include-after-body: report_dashboard_include.html
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{python}
+from ref_audit.dashboard_template import load_report_data
+data = load_report_data("__REPORT_DATA_PATH__")
+```
+
+```{python}
+#| output: asis
+from ref_audit.dashboard_template import render_hero
+print(render_hero(data))
+```
+
+```{python}
+#| output: asis
+from ref_audit.dashboard_template import render_question_panels
+print(render_question_panels(data))
+```
+
+```{python}
+#| output: asis
+from ref_audit.dashboard_template import render_overview_and_metrics
+print(render_overview_and_metrics(data))
+```
+
+```{python}
+#| output: asis
+from ref_audit.dashboard_template import render_citation_table
+print(render_citation_table(data))
+```
+

@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +10,8 @@ if str(SRC_PATH) not in sys.path:
     sys.path.insert(0, str(SRC_PATH))
 
 from ref_audit.models import AuditRow
-from ref_audit.report import classify_row_status, write_report
+from ref_audit.dashboard_template import render_hero, render_citation_table
+from ref_audit.report import build_report_data, classify_row_status, write_report
 
 
 class ReportTests(unittest.TestCase):
@@ -17,10 +19,12 @@ class ReportTests(unittest.TestCase):
         self,
         *,
         citation_key: str,
-        reference_exists: bool,
-        metadata_match: bool,
+        legitimacy_status: str,
+        rationale_fit: str,
         confidence: str,
         manual_review_needed: bool,
+        reference_exists: bool = True,
+        metadata_match: bool = True,
         support_rationale: str = "Rationale text.",
         notes: str = "",
     ) -> AuditRow:
@@ -34,6 +38,7 @@ class ReportTests(unittest.TestCase):
             bib_reference_text="Example reference",
             reference_exists=reference_exists,
             metadata_match=metadata_match,
+            legitimacy_status=legitimacy_status,
             resolved_title="Example title",
             resolved_authors="Alice Smith",
             resolved_year="2024",
@@ -47,42 +52,46 @@ class ReportTests(unittest.TestCase):
             evidence_link="https://example.org/evidence",
             confidence=confidence,
             manual_review_needed=manual_review_needed,
+            rationale_fit=rationale_fit,
             notes=notes,
         )
 
     def test_classifies_dashboard_statuses(self) -> None:
         verified = self.make_row(
             citation_key="verified",
-            reference_exists=True,
-            metadata_match=True,
+            legitimacy_status="legitimate",
+            rationale_fit="strong_fit",
             confidence="high",
             manual_review_needed=False,
         )
         evidence_review = self.make_row(
             citation_key="evidence",
-            reference_exists=True,
-            metadata_match=True,
+            legitimacy_status="legitimate",
+            rationale_fit="weak_fit",
             confidence="low",
             manual_review_needed=True,
         )
         metadata_review = self.make_row(
             citation_key="metadata",
-            reference_exists=True,
-            metadata_match=False,
+            legitimacy_status="metadata_review",
+            rationale_fit="partial_fit",
             confidence="medium",
             manual_review_needed=True,
+            metadata_match=False,
         )
         unresolved = self.make_row(
             citation_key="unresolved",
+            legitimacy_status="unresolved",
+            rationale_fit="not_assessed",
+            confidence="not_assessed",
+            manual_review_needed=True,
             reference_exists=False,
             metadata_match=False,
-            confidence="low",
-            manual_review_needed=True,
         )
         rationale_skipped = self.make_row(
             citation_key="skipped",
-            reference_exists=True,
-            metadata_match=True,
+            legitimacy_status="legitimate",
+            rationale_fit="not_assessed",
             confidence="not_assessed",
             manual_review_needed=True,
             support_rationale="",
@@ -95,50 +104,159 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(classify_row_status(unresolved), "unresolved")
         self.assertEqual(classify_row_status(rationale_skipped), "rationale_skipped")
 
-    def test_writes_qmd_dashboard_and_removes_legacy_markdown(self) -> None:
+    def test_citation_table_strips_other_in_text_keys_from_claim_details_and_search(self) -> None:
+        data = {
+            "rows": [
+                {
+                    "citation_key": "alpha2020",
+                    "headline": "Example headline",
+                    "claim": "This claim is supported [@alpha2020; @beta2021].",
+                    "support_rationale": "Rationale text.",
+                    "notes": "",
+                    "legitimacy_status": "legitimate",
+                    "rationale_fit": "strong_fit",
+                    "needs_review": False,
+                    "location": {"link": "file:///tmp/draft.qmd"},
+                    "source": {"label": "Crossref", "detail": "DOI: 10.1000/x", "link": "https://example.org"},
+                    "legitimacy_label": "Legitimate",
+                    "rationale_fit_label": "Strong fit",
+                    "confidence": "high",
+                    "confidence_label": "High",
+                    "evidence_snippet": "Evidence snippet.",
+                    "evidence_link": "https://example.org/evidence",
+                }
+            ]
+        }
+        rendered = render_citation_table(data)
+        self.assertIn("This claim is supported.", rendered)
+        self.assertNotIn("@beta2021", rendered)
+        self.assertNotIn("@alpha2020", rendered)
+
+    def test_render_hero_includes_bibliography_and_document_links(self) -> None:
+        data = {
+            "report_title": "Citation Quality Report",
+            "analyzed_on": "May 12, 2026",
+            "manuscript": {"name": "draft.qmd", "uri": "file:///tmp/draft.qmd"},
+            "bibliography": {"name": "refs.bib", "uri": "file:///tmp/refs.bib"},
+        }
+        hero = render_hero(data)
+        self.assertIn("Document:", hero)
+        self.assertIn("draft.qmd", hero)
+        self.assertIn("Bibliography:", hero)
+        self.assertIn("refs.bib", hero)
+
+    def test_builds_report_data_with_active_flag(self) -> None:
         rows = [
             self.make_row(
-                citation_key="verified",
-                reference_exists=True,
-                metadata_match=True,
+                citation_key="one",
+                legitimacy_status="legitimate",
+                rationale_fit="strong_fit",
                 confidence="high",
                 manual_review_needed=False,
             ),
             self.make_row(
-                citation_key="unresolved",
-                reference_exists=False,
-                metadata_match=False,
-                confidence="low",
+                citation_key="two",
+                legitimacy_status="metadata_review",
+                rationale_fit="not_assessed",
+                confidence="not_assessed",
                 manual_review_needed=True,
-                notes="No Crossref match found.",
+                metadata_match=False,
+            ),
+        ]
+        data = build_report_data(
+            rows,
+            manuscript_path=Path("/tmp/example.qmd"),
+            bib_path=Path("/tmp/references.bib"),
+            rationale_evaluation_active=False,
+        )
+
+        self.assertEqual(data["summary"]["total_citations"], 2)
+        self.assertFalse(data["summary"]["rationale_fit"]["active"])
+        self.assertEqual(data["summary"]["legitimacy"]["legitimate"]["count"], 1)
+        self.assertEqual(data["summary"]["rationale_fit"]["not_assessed"]["count"], 1)
+        self.assertIn("rows", data)
+        self.assertEqual(data["rows"][0]["source"]["label"], "Crossref")
+
+    def test_writes_report_data_and_supports_custom_template(self) -> None:
+        rows = [
+            self.make_row(
+                citation_key="verified",
+                legitimacy_status="legitimate",
+                rationale_fit="strong_fit",
+                confidence="high",
+                manual_review_needed=False,
             ),
         ]
 
         with tempfile.TemporaryDirectory() as temp_dir:
-            out_dir = Path(temp_dir)
+            out_dir = Path(temp_dir) / "output"
+            out_dir.mkdir()
+            custom_template = Path(temp_dir) / "custom_template.qmd"
+            custom_template.write_text("---\ntitle: Custom\n---\n\n```{python}\nfrom pathlib import Path\nprint(Path(\"__REPORT_DATA_PATH__\").name)\n```\n", encoding="utf-8")
             report_qmd = out_dir / "report.qmd"
             legacy_md = out_dir / "report.md"
             legacy_md.write_text("old report", encoding="utf-8")
 
-            def fake_render(qmd_path: Path) -> None:
-                qmd_path.with_suffix(".html").write_text("<html>dashboard</html>", encoding="utf-8")
+            def fake_render(*, template_source: Path, output_dir: Path, output_html_name: str, report_data_path: Path) -> None:
+                self.assertEqual(template_source.resolve(), report_qmd.resolve())
+                payload = json.loads(report_data_path.read_text(encoding="utf-8"))
+                self.assertTrue("summary" in payload)
+                rendered_qmd = template_source.read_text(encoding="utf-8")
+                self.assertIn(str(report_data_path.resolve()), rendered_qmd)
+                self.assertNotIn("__REPORT_DATA_PATH__", rendered_qmd)
+                (output_dir / output_html_name).write_text("<html>dashboard</html>", encoding="utf-8")
 
-            with patch("ref_audit.report._render_quarto_dashboard", side_effect=fake_render):
-                write_report(rows, Path("/tmp/example.qmd"), Path("/tmp/references.bib"), report_qmd)
+            with patch("ref_audit.report._render_quarto_template", side_effect=fake_render):
+                write_report(
+                    rows,
+                    Path("/tmp/example.qmd"),
+                    Path("/tmp/references.bib"),
+                    report_qmd,
+                    template_path=custom_template,
+                    rationale_evaluation_active=True,
+                )
 
             self.assertTrue(report_qmd.exists())
             self.assertTrue((out_dir / "report.html").exists())
+            self.assertTrue((out_dir / "report_data.json").exists())
             self.assertFalse(legacy_md.exists())
-            self.assertTrue((out_dir / "charts" / "status_overview.svg").exists())
-            self.assertTrue((out_dir / "charts" / "confidence_overview.svg").exists())
+            self.assertIn(str((out_dir / "report_data.json").resolve()), report_qmd.read_text(encoding="utf-8"))
 
-            content = report_qmd.read_text(encoding="utf-8")
-            self.assertIn("# Overview", content)
-            self.assertIn("# Citations", content)
-            self.assertIn("# Glossary and Notes", content)
-            self.assertIn("status-filter-btn", content)
-            self.assertIn("Link Semantics", content)
-            self.assertNotIn("Attention Needed", content)
+    def test_default_template_omits_reading_guide_block(self) -> None:
+        template = (Path(__file__).resolve().parents[1] / "src" / "ref_audit" / "templates" / "default_report.qmd").read_text(encoding="utf-8")
+        self.assertNotIn("render_reading_guide", template)
+
+    def test_copies_template_assets_for_default_dashboard(self) -> None:
+        rows = [
+            self.make_row(
+                citation_key="verified",
+                legitimacy_status="legitimate",
+                rationale_fit="strong_fit",
+                confidence="high",
+                manual_review_needed=False,
+            ),
+        ]
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            out_dir = Path(temp_dir) / "output"
+            out_dir.mkdir()
+            report_qmd = out_dir / "report.qmd"
+
+            def fake_render(*, template_source: Path, output_dir: Path, output_html_name: str, report_data_path: Path) -> None:
+                (output_dir / output_html_name).write_text("<html>dashboard</html>", encoding="utf-8")
+
+            with patch("ref_audit.report._render_quarto_template", side_effect=fake_render):
+                write_report(
+                    rows,
+                    Path("/tmp/example.qmd"),
+                    Path("/tmp/references.bib"),
+                    report_qmd,
+                    rationale_evaluation_active=True,
+                )
+
+            self.assertTrue((out_dir / "report_dashboard.css").exists())
+            self.assertTrue((out_dir / "report_dashboard.js").exists())
+            self.assertTrue((out_dir / "report_dashboard_include.html").exists())
 
 
 if __name__ == "__main__":
