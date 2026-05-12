@@ -11,12 +11,10 @@ This tool assists review. It does not certify that a scientific claim is true, a
 - The model backend is provider-agnostic by design, even though the first implementation targets the OpenAI Responses API.
 - Local PDFs improve traceability, but v1 does not extract evidence text from them.
 
-## Installation
+## Installation with pixi
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -e .
+pixi install
 ```
 
 If you want model-generated rationales with the OpenAI backend, set:
@@ -86,5 +84,26 @@ Important output columns:
 ## Testing
 
 ```bash
-python -m unittest discover -s tests
+pixi run test
+```
+
+## Manual test
+
+Run the built-in deterministic sample:
+
+```bash
+pixi run manual-test
+```
+
+This writes:
+
+- `manual_test_output/results.csv`
+- `manual_test_output/report.md`
+
+To test local PDF matching:
+
+```bash
+mkdir -p test_pdfs
+touch test_pdfs/smith2020.pdf
+pixi run manual-test-pdf
 ```

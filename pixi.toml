@@ -1,0 +1,18 @@
+[project]
+name = "audit-my-refs"
+version = "0.1.0"
+description = "Semi-automated citation audit tool for Quarto and R Markdown manuscripts"
+channels = ["conda-forge"]
+platforms = ["osx-arm64", "osx-64", "linux-64"]
+
+[dependencies]
+python = ">=3.11,<3.15"
+pip = "*"
+
+[pypi-dependencies]
+audit-my-refs = { path = ".", editable = true }
+
+[tasks]
+test = "python -m unittest discover -s tests -v"
+manual-test = "audit-my-refs audit --manuscript tests/fixtures/sample.qmd --bib tests/fixtures/references.bib --out-dir manual_test_output --model-provider none"
+manual-test-pdf = "audit-my-refs audit --manuscript tests/fixtures/sample.qmd --bib tests/fixtures/references.bib --pdf-dir test_pdfs --out-dir manual_test_output_pdf --model-provider none"
