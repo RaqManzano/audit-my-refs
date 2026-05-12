@@ -1,6 +1,6 @@
-# ref-audit
+# audit-my-refs
 
-`ref-audit` is a semi-automated citation audit tool for `.qmd` and `.Rmd` manuscripts. It checks whether cited references are real, links citations back to the manuscript source, and generates a grounded support rationale from retrieved abstract text when evidence is available.
+`audit-my-refs` is a semi-automated citation audit tool for `.qmd` and `.Rmd` manuscripts. It checks whether cited references are real, links citations back to the manuscript source, and generates a grounded support rationale from retrieved abstract text when evidence is available.
 
 This tool assists review. It does not certify that a scientific claim is true, and it does not replace human judgment.
 
@@ -28,7 +28,7 @@ export OPENAI_API_KEY="your_api_key_here"
 ## Usage
 
 ```bash
-ref-audit audit \
+audit-my-refs audit \
   --manuscript draft.qmd \
   --bib references.bib \
   --pdf-dir refs_pdfs/ \
@@ -40,7 +40,7 @@ ref-audit audit \
 To skip rationale generation and only run deterministic verification:
 
 ```bash
-ref-audit audit \
+audit-my-refs audit \
   --manuscript draft.qmd \
   --bib references.bib \
   --out-dir output/ \

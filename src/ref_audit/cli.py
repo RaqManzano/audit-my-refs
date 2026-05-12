@@ -7,7 +7,10 @@ from ref_audit.audit import AuditConfig, AuditPipeline
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="ref-audit", description="Audit manuscript citations against a BibTeX file.")
+    parser = argparse.ArgumentParser(
+        prog="audit-my-refs",
+        description="Audit manuscript citations against a BibTeX file.",
+    )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     audit_parser = subparsers.add_parser("audit", help="Run a citation audit.")

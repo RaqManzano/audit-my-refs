@@ -30,7 +30,7 @@ class JsonHttpClient:
             if cached is not None:
                 return cached
 
-        request_headers = {"User-Agent": "ref-audit/0.1.0", **(headers or {})}
+        request_headers = {"User-Agent": "audit-my-refs/0.1.0", **(headers or {})}
         request = Request(query_url, headers=request_headers, method="GET")
         with urlopen(request, timeout=self.timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
@@ -47,7 +47,7 @@ class JsonHttpClient:
     ) -> Any:
         request_headers = {
             "Content-Type": "application/json",
-            "User-Agent": "ref-audit/0.1.0",
+            "User-Agent": "audit-my-refs/0.1.0",
             **(headers or {}),
         }
         data = json.dumps(body).encode("utf-8")

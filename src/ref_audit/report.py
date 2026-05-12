@@ -58,7 +58,7 @@ def write_report(
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8") as handle:
-        handle.write("# Citation Audit Report\n\n")
+        handle.write("# audit-my-refs Report\n\n")
         handle.write(f"- Manuscript: `{manuscript_path.resolve()}`\n")
         handle.write(f"- Bibliography: `{bib_path.resolve()}`\n")
         handle.write(f"- Total sentence-citation pairs: {total}\n")
