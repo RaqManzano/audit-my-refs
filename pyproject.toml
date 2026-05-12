@@ -13,6 +13,8 @@ authors = [
 ]
 dependencies = [
   "certifi>=2024.0.0",
+  "itables>=2.7.0,<3",
+  "pandas>=2.2,<3",
 ]
 
 [project.scripts]
@@ -25,4 +27,4 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-ref_audit = ["templates/*.qmd", "templates/*.css", "templates/*.js", "templates/*.html", "prompts/*.md"]
+ref_audit = ["templates/*.qmd", "templates/*.css", "prompts/*.md"]

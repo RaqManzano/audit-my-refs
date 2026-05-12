@@ -9,7 +9,7 @@ This tool assists review. It does not certify that a scientific claim is true, a
 - Reference existence and metadata matching are deterministic and API-backed.
 - Support is represented as a rationale plus an explicit fit category, not a binary verdict.
 - The model backend is provider-agnostic by design, with local open models through Ollama as the default example path.
-- The report layer is template-driven: Python writes structured data and Quarto handles presentation.
+- The report layer is template-driven: Python writes structured data and Quarto handles presentation, with the citation details table rendered interactively through `itables`.
 - Local PDFs improve traceability, but v1 does not extract evidence text from them.
 
 ## Installation with pixi
@@ -20,7 +20,7 @@ pixi install
 
 If the manual checks previously showed every live reference as unresolved inside Pixi, that was caused by missing certificate trust configuration in the Pixi Python environment. After pulling the latest changes, rerun `pixi install` once so the CA bundle dependencies are present.
 
-The Pixi environment now also includes `quarto` and `jupyter`, so the bundled dashboard template can be rendered without relying on separate system installs.
+The Pixi environment now also includes `quarto` and `jupyter`, so the bundled dashboard template can be rendered without relying on separate system installs. The default interactive citation table is rendered with `itables`.
 
 Pixi is pinned to `Python 3.12` for environment stability, mainly because the Jupyter-backed report rendering stack is more reliable there than on very new Python releases.
 
@@ -52,7 +52,7 @@ audit-my-refs audit \
   --report-template path/to/custom_report.qmd
 ```
 
-Custom report templates can read the generated JSON by including the placeholder `__REPORT_DATA_PATH__` in the template source. The tool replaces that placeholder with the concrete `report_data.json` path before rendering.
+Custom report templates can read the generated JSON by including the placeholder `__REPORT_DATA_PATH__` in the template source. The tool replaces that placeholder with the concrete `report_data.json` path before rendering. If a custom template wants an interactive table, it can reuse `itables` or another Quarto-compatible table layer.
 
 If `--pdf-dir` is omitted, the tool will try common local-library roots first:
 

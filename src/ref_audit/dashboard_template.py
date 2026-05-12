@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 import json
 import re
+from typing import Any
 from pathlib import Path
 
 
@@ -199,72 +200,68 @@ def render_overview_and_metrics(data: dict[str, object]) -> str:
 
 
 def render_citation_table(data: dict[str, object]) -> str:
-    rows_html = []
+    records = []
     for row in data["rows"]:
         clean_claim = _strip_in_text_citations(str(row["claim"]))
-        search_blob = html.escape(
-            " ".join(
-                [
-                    str(row["citation_key"]),
-                    str(row["headline"]),
-                    clean_claim,
-                    str(row["support_rationale"]),
-                    str(row["notes"]),
-                ]
-            ).lower(),
-            quote=True,
-        )
-        rows_html.append(
-            '<tr '
-            f'data-legitimacy="{row["legitimacy_status"]}" '
-            f'data-fit="{row["rationale_fit"]}" '
-            f'data-review="{str(row["needs_review"]).lower()}" '
-            f'data-search="{search_blob}">'
-            f'<td class="citation-key"><a href="{html.escape(str(row["location"]["link"]), quote=True)}">{html.escape(str(row["citation_key"]))}</a></td>'
-            '<td class="source-cell">'
-            f'<a href="{html.escape(str(row["source"]["link"]), quote=True)}">{html.escape(str(row["source"]["label"]))}</a>'
-            f'<div class="source-detail">{html.escape(str(row["source"]["detail"]))}</div>'
-            '</td>'
-            f'<td>{_pill(row["legitimacy_status"], row["legitimacy_label"])}</td>'
-            f'<td>{_pill(row["rationale_fit"], row["rationale_fit_label"])}</td>'
-            f'<td>{_confidence_marker(row["confidence"], row["confidence_label"])}</td>'
-            f'<td class="headline-cell">{_headline_cell(row)}</td>'
-            '</tr>'
-        )
+        title = str(row["headline"])
+        title_short = title if len(title) <= 88 else title[:85].rstrip() + "..."
+        rationale = str(row["support_rationale"] or row["notes"] or "No rationale available.")
+        rationale_short = rationale if len(rationale) <= 160 else rationale[:157].rstrip() + "..."
+        records.append({
+            "Citation": f'<a href="{html.escape(str(row["location"]["link"]), quote=True)}">{html.escape(str(row["citation_key"]))}</a>',
+            "Title": f'<div class="cell-title">{html.escape(title_short)}</div>',
+            "Legitimacy": _pill(str(row["legitimacy_status"]), str(row["legitimacy_label"])),
+            "Rationale fit": _pill(str(row["rationale_fit"]), str(row["rationale_fit_label"])),
+            "Needs review": _review_pill(str(row["legitimacy_status"]), str(row["rationale_fit"]), bool(row["needs_review"])),
+            "Claim": f'<div class="cell-claim">{html.escape(clean_claim)}</div>',
+            "Rationale": f'<div class="cell-rationale">{html.escape(rationale_short)}</div>',
+            "Links": _link_bundle(row),
+        })
 
+    table_html = _interactive_table_html(records)
     return (
         '<section class="details-card">'
-        '<div class="details-header">'
+        '<div class="details-header simple">'
+        '<div>'
         '<h3>Citation Details</h3>'
-        '<div class="details-controls">'
-        '<div class="filter-strip" data-filter-group="legitimacy">'
-        '<button class="filter-btn active" data-value="all">All legitimacy</button>'
-        '<button class="filter-btn" data-value="legitimate">Legitimate</button>'
-        '<button class="filter-btn" data-value="metadata_review">Metadata review</button>'
-        '<button class="filter-btn" data-value="unresolved">Unresolved</button>'
-        '</div>'
-        '<div class="filter-strip" data-filter-group="fit">'
-        '<button class="filter-btn active" data-value="all">All fit</button>'
-        '<button class="filter-btn" data-value="strong_fit">Strong fit</button>'
-        '<button class="filter-btn" data-value="partial_fit">Partial fit</button>'
-        '<button class="filter-btn" data-value="weak_fit">Weak fit</button>'
-        '<button class="filter-btn" data-value="not_assessed">Not assessed</button>'
-        '</div>'
-        '<div class="search-and-toggle">'
-        '<input id="citation-search" type="search" placeholder="Search citations...">'
-        '<label class="review-toggle"><input id="needs-review-only" type="checkbox"> Needs review only</label>'
+        '<p>Search, sort, and filter the interactive table below. Column filters are available in the table header.</p>'
         '</div>'
         '</div>'
-        '</div>'
-        '<div class="table-wrap">'
-        '<table class="citation-table">'
-        '<thead><tr><th>Citation</th><th>Source</th><th>Legitimacy</th><th>Rationale fit</th><th>Confidence</th><th>Title / Claim (abbreviated)</th></tr></thead>'
-        '<tbody id="citation-table-body">'
-        + ''.join(rows_html)
-        + '</tbody></table>'
-        '<div id="citation-empty" class="empty-message" hidden>No citations match the current filters.</div>'
-        '</div>'
+        '<div class="table-wrap itables-wrap refined-table">'
+        + table_html
+        + '</div>'
         '</section>'
+    )
+
+
+def _interactive_table_html(records: list[dict[str, str]]) -> str:
+    try:
+        import pandas as pd
+        from itables import to_html_datatable
+    except ImportError as error:  # pragma: no cover - exercised in runtime environments
+        raise RuntimeError(
+            "The interactive report table requires pandas and itables. "
+            "Install the project dependencies or refresh the Pixi environment."
+        ) from error
+
+    df = pd.DataFrame(records)
+    return str(
+        to_html_datatable(
+            df,
+            index=False,
+            allow_html=True,
+            connected=True,
+            column_filters="header",
+            classes=["display", "compact", "stripe", "hover", "cell-border"],
+            paging=False,
+            scrollX=True,
+            info=True,
+            order=[],
+            autoWidth=False,
+            pageLength=200,
+            layout={"topStart": "search", "topEnd": None, "bottomStart": "info", "bottomEnd": None},
+            style={"width": "100%"},
+        )
     )
 
 
@@ -380,6 +377,41 @@ def _confidence_marker(kind: str, label: str) -> str:
     )
 
 
+def _review_pill(legitimacy_status: str, rationale_fit: str, needs_review: bool) -> str:
+    if legitimacy_status in {"unresolved", "metadata_review"}:
+        kind = "review-needed"
+        label = "Review"
+    elif rationale_fit == "not_assessed":
+        kind = "review-clear"
+        label = "Clear"
+    elif needs_review:
+        kind = "review-needed"
+        label = "Review"
+    else:
+        kind = "review-clear"
+        label = "Clear"
+    return f'<span class="status-pill {kind}">{label}</span>'
+
+
+def _link_bundle(row: dict[str, Any]) -> str:
+    parts = []
+    pmid = str(row.get("pmid") or "")
+    doi = str(row.get("doi") or "")
+    evidence_link = str(row.get("evidence_link") or row.get("reference_link") or "")
+    reference_link = str(row.get("reference_link") or "")
+    if pmid and evidence_link:
+        parts.append(f'<a href="{html.escape(evidence_link, quote=True)}">PMID {html.escape(pmid)}</a>')
+    elif doi and evidence_link:
+        parts.append(f'<a href="{html.escape(evidence_link, quote=True)}">DOI {html.escape(doi)}</a>')
+    elif evidence_link:
+        parts.append(f'<a href="{html.escape(evidence_link, quote=True)}">Source</a>')
+    if bool(row.get("local_pdf_available")) and reference_link:
+        parts.append(f'<a href="{html.escape(reference_link, quote=True)}">PDF</a>')
+    if not parts:
+        return ""
+    return '<div class="link-stack">' + ''.join(f'<span>{part}</span>' for part in parts) + '</div>'
+
+
 def _strip_in_text_citations(text: str) -> str:
     cleaned = re.sub(r'@\w[\w:.-]*', '', text)
     cleaned = re.sub(r'\[\s*(?:[;,]?\s*)*\]', '', cleaned)
@@ -389,23 +421,3 @@ def _strip_in_text_citations(text: str) -> str:
     return cleaned.strip()
 
 
-def _headline_cell(row: dict[str, object]) -> str:
-    title = str(row['headline'])
-    short = title if len(title) <= 70 else title[:67].rstrip() + '...'
-    claim = _strip_in_text_citations(str(row['claim']))
-    rationale = str(row['support_rationale'] or row['notes'] or 'No rationale available.')
-    snippet = str(row['evidence_snippet'])
-    evidence_link = str(row['evidence_link'])
-    details = [f'<div class="detail-block"><strong>Claim:</strong> {html.escape(claim)}</div>']
-    details.append(f'<div class="detail-block"><strong>Rationale:</strong> {html.escape(rationale)}</div>')
-    if snippet:
-        details.append(f'<div class="detail-block"><strong>Evidence snippet:</strong> {html.escape(snippet)}</div>')
-    if evidence_link:
-        details.append(f'<div class="detail-block"><a href="{html.escape(evidence_link, quote=True)}">Open evidence link</a></div>')
-    return (
-        f'<div class="headline-title">{html.escape(short)}</div>'
-        '<details class="headline-details">'
-        '<summary>View details</summary>'
-        + ''.join(details)
-        + '</details>'
-    )

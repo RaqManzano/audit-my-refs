@@ -111,11 +111,11 @@ class ReportTests(unittest.TestCase):
                     "citation_key": "alpha2020",
                     "headline": "Example headline",
                     "claim": "This claim is supported [@alpha2020; @beta2021].",
-                    "support_rationale": "Rationale text.",
-                    "notes": "",
+                    "support_rationale": "",
+                    "notes": "Rationale generation was skipped.",
                     "legitimacy_status": "legitimate",
-                    "rationale_fit": "strong_fit",
-                    "needs_review": False,
+                    "rationale_fit": "not_assessed",
+                    "needs_review": True,
                     "location": {"link": "file:///tmp/draft.qmd"},
                     "source": {"label": "Crossref", "detail": "DOI: 10.1000/x", "link": "https://example.org"},
                     "legitimacy_label": "Legitimate",
@@ -124,13 +124,23 @@ class ReportTests(unittest.TestCase):
                     "confidence_label": "High",
                     "evidence_snippet": "Evidence snippet.",
                     "evidence_link": "https://example.org/evidence",
+                    "reference_link": "file:///tmp/reference.pdf",
+                    "doi": "10.1000/x",
+                    "pmid": "123456",
+                    "local_pdf_available": True,
                 }
             ]
         }
-        rendered = render_citation_table(data)
+
+        with patch("ref_audit.dashboard_template._interactive_table_html", side_effect=lambda records: json.dumps(records)):
+            rendered = render_citation_table(data)
+
         self.assertIn("This claim is supported.", rendered)
         self.assertNotIn("@beta2021", rendered)
         self.assertNotIn("@alpha2020", rendered)
+        self.assertIn("PMID 123456", rendered)
+        self.assertIn("PDF", rendered)
+        self.assertIn("Clear", rendered)
 
     def test_render_hero_includes_bibliography_and_document_links(self) -> None:
         data = {
@@ -255,8 +265,6 @@ class ReportTests(unittest.TestCase):
                 )
 
             self.assertTrue((out_dir / "report_dashboard.css").exists())
-            self.assertTrue((out_dir / "report_dashboard.js").exists())
-            self.assertTrue((out_dir / "report_dashboard_include.html").exists())
 
 
 if __name__ == "__main__":

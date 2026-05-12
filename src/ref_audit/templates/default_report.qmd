@@ -6,7 +6,6 @@ format:
     toc: false
     title-block: false
     css: report_dashboard.css
-    include-after-body: report_dashboard_include.html
 execute:
   echo: false
   warning: false
