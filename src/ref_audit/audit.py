@@ -29,6 +29,7 @@ class AuditConfig:
     model_provider: str = "openai"
     model_name: str = "gpt-5.4-mini"
     cache_dir: Path | None = None
+    model_timeout: int = 180
 
 
 class AuditPipeline:
@@ -80,7 +81,7 @@ class AuditPipeline:
             try:
                 return OpenAIResponsesProvider(
                     model_name=self.config.model_name,
-                    http_client=JsonHttpClient(cache=self.cache),
+                    http_client=JsonHttpClient(cache=self.cache, timeout=self.config.model_timeout),
                 )
             except ProviderError:
                 return DisabledRationaleProvider(
@@ -89,7 +90,7 @@ class AuditPipeline:
         if provider_name == "ollama":
             return OllamaProvider(
                 model_name=self.config.model_name,
-                http_client=JsonHttpClient(),
+                http_client=JsonHttpClient(timeout=self.config.model_timeout),
             )
         raise ValueError(f"Unsupported model provider: {self.config.model_provider}")
 

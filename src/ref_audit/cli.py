@@ -29,6 +29,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Model backend to use. Supported: openai, ollama, none.",
     )
     audit_parser.add_argument("--model-name", default="gpt-5.4-mini", help="Model name for the selected provider.")
+    audit_parser.add_argument(
+        "--model-timeout",
+        type=int,
+        default=180,
+        help="HTTP timeout in seconds for model provider requests. Increase this for slower local models.",
+    )
     audit_parser.add_argument("--cache-dir", type=Path, default=None, help="Optional cache directory for API responses.")
     return parser
 
@@ -47,6 +53,7 @@ def main(argv: list[str] | None = None) -> int:
         model_provider=args.model_provider,
         model_name=args.model_name,
         cache_dir=args.cache_dir,
+        model_timeout=args.model_timeout,
     )
     AuditPipeline(config).run()
     return 0

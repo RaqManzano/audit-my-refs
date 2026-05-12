@@ -33,7 +33,8 @@ audit-my-refs audit \
   --bib references.bib \
   --out-dir output/ \
   --model-provider ollama \
-  --model-name gemma3:4b
+  --model-name gemma3:4b \
+  --model-timeout 180
 ```
 
 If `--pdf-dir` is omitted, the tool will try common local-library roots first:
@@ -134,6 +135,12 @@ To test the default LLM-backed rationale path with a local open model:
 ```bash
 ollama pull gemma3:4b
 pixi run manual-test-llm
+```
+
+If Ollama is slow on the first run, retry with a longer timeout:
+
+```bash
+audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --out-dir manual_test_output_llm --model-provider ollama --model-name gemma3:4b --model-timeout 300
 ```
 
 To test LLM plus local PDF linking together:
