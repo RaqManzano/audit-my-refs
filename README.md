@@ -7,8 +7,9 @@ This tool assists review. It does not certify that a scientific claim is true, a
 ## Why this design
 
 - Reference existence and metadata matching are deterministic and API-backed.
-- Support is represented as a rationale, not a binary verdict.
+- Support is represented as a rationale plus an explicit fit category, not a binary verdict.
 - The model backend is provider-agnostic by design, with local open models through Ollama as the default example path.
+- The report layer is template-driven: Python writes structured data and Quarto handles presentation.
 - Local PDFs improve traceability, but v1 does not extract evidence text from them.
 
 ## Installation with pixi
@@ -18,6 +19,10 @@ pixi install
 ```
 
 If the manual checks previously showed every live reference as unresolved inside Pixi, that was caused by missing certificate trust configuration in the Pixi Python environment. After pulling the latest changes, rerun `pixi install` once so the CA bundle dependencies are present.
+
+The Pixi environment now also includes `quarto` and `jupyter`, so the bundled dashboard template can be rendered without relying on separate system installs.
+
+Pixi is pinned to `Python 3.12` for environment stability, mainly because the Jupyter-backed report rendering stack is more reliable there than on very new Python releases.
 
 For a local no-API-cost model backend, install Ollama and pull a model such as:
 
@@ -36,6 +41,18 @@ audit-my-refs audit \
   --model-name gemma3:4b \
   --model-timeout 180
 ```
+
+To use your own Quarto report template:
+
+```bash
+audit-my-refs audit \
+  --manuscript draft.qmd \
+  --bib references.bib \
+  --out-dir output/ \
+  --report-template path/to/custom_report.qmd
+```
+
+Custom report templates can read the generated JSON by including the placeholder `__REPORT_DATA_PATH__` in the template source. The tool replaces that placeholder with the concrete `report_data.json` path before rendering.
 
 If `--pdf-dir` is omitted, the tool will try common local-library roots first:
 
@@ -65,11 +82,14 @@ audit-my-refs audit \
 The tool writes:
 
 - `results.csv`: one row per sentence-citation pair
-- `report.qmd`: generated Quarto dashboard source
+- `report_data.json`: structured data for Quarto templates
+- `report.qmd`: generated report template source used for the run
 - `report.html`: the primary interactive review report
 
-Important output columns:
+Important output columns now include:
 
+- `legitimacy_status`: `legitimate`, `metadata_review`, or `unresolved`
+- `rationale_fit`: `strong_fit`, `partial_fit`, `weak_fit`, or `not_assessed`
 - `manuscript_link`: source manuscript path and line number
 - `reference_link`: local PDF path when matched, otherwise an online article record
 - `evidence_link`: the online record used as the evidence source in v1
@@ -81,8 +101,7 @@ Important output columns:
 - Paywalled and unavailable full text limit evidence quality.
 - Local PDFs are linked when available, but they are not machine-read in v1.
 - Ambiguous metadata matches are flagged for manual review rather than forced into a guess.
-- If you run with `--model-provider none`, rationale fields are intentionally skipped and the report will say so explicitly.
-- In skipped-model runs, the report should show `not_assessed` rather than treating skipped rationale generation as `low` confidence.
+- If you run with `--model-provider none`, fit-related report panels should appear inactive rather than implying a poor result.
 - If `--pdf-dir` is omitted, PDF discovery relies on common Zotero and Mendeley folder conventions and may miss custom library locations.
 
 ## Project structure
@@ -91,8 +110,8 @@ Important output columns:
 - `src/ref_audit/bibtex.py`: BibTeX parsing and formatting
 - `src/ref_audit/resolve.py`: Crossref, Europe PMC, and local PDF resolution
 - `src/ref_audit/providers/`: provider interface plus Ollama and OpenAI backends
-- `src/ref_audit/audit.py`: end-to-end orchestration
-- `docs/adr/`: design notes and rationale
+- `src/ref_audit/dashboard_template.py`: helper functions used by the bundled Quarto template
+- `src/ref_audit/templates/`: bundled default Quarto template and its CSS/JS assets
 
 ## Testing
 
@@ -122,6 +141,7 @@ pixi run manual-test
 This writes:
 
 - `manual_test_output/results.csv`
+- `manual_test_output/report_data.json`
 - `manual_test_output/report.qmd`
 - `manual_test_output/report.html`
 
@@ -188,9 +208,10 @@ Expected output directories:
 Important note:
 
 - `tests/fixtures/` contains mocked-test data and is not meant to be a realistic live API demo.
-- `pixi run manual-test` now uses `examples/readme_demo.qmd` and `examples/readme_demo.bib`, which contain literature references used by the project documentation.
+- `pixi run manual-test` uses `examples/readme_demo.qmd` and `examples/readme_demo.bib`, which contain literature references used by the project documentation.
+- The demo manuscript intentionally includes one over-claimed sentence for `@chelli2024`, so LLM-backed runs should surface at least one weak or review-needed rationale-fit example.
 - The repository includes `examples/reference_pdfs/` as a dedicated local-PDF drop folder for smoke tests.
-- The dashboard is now HTML-first: `report.qmd` is generated as source and rendered to `report.html` via Quarto.
+- The dashboard is now template-driven: Python writes `report_data.json`, and Quarto renders the HTML from a bundled or custom template.
 - If you previously ran an older demo, remove the corresponding `manual_test_output*` directory before rerunning so stale cached API responses do not confuse the results.
 - The `manual-test-llm*` tasks now use a running local Ollama instance and a pulled model such as `gemma3:4b`.
 - The `manual-test-openai*` tasks require `OPENAI_API_KEY` to be set.

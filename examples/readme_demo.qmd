@@ -3,3 +3,5 @@
 Studies have found that large language models can generate fabricated or inaccurate scholarly references, especially in biomedical or review-oriented contexts @bhattacharyya2023; @chelli2024.
 
 These findings motivate a workflow in which reference existence is checked deterministically before any model-generated support rationale is considered @bhattacharyya2023.
+
+The comparative analysis also shows that current large language models can already replace human-led systematic reviews without manual validation @chelli2024.
