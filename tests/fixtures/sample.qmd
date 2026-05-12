@@ -1,0 +1,17 @@
+---
+title: "Example manuscript"
+format: html
+---
+
+# Introduction
+
+Validated biomarkers improve diagnosis in clinical settings @smith2020. Nutrition programs may improve outcomes [@doe2021].
+
+```{r}
+# This citation should be ignored
+plot(@chunk_key)
+```
+
+# Results
+
+Biomarkers remained informative in a second cohort @smith2020. An unsupported claim references a missing source @missing2024.

@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from ref_audit.audit import AuditConfig, AuditPipeline
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="ref-audit", description="Audit manuscript citations against a BibTeX file.")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    audit_parser = subparsers.add_parser("audit", help="Run a citation audit.")
+    audit_parser.add_argument("--manuscript", required=True, type=Path, help="Path to a .qmd or .Rmd manuscript.")
+    audit_parser.add_argument("--bib", required=True, type=Path, help="Path to a BibTeX bibliography file.")
+    audit_parser.add_argument("--out-dir", required=True, type=Path, help="Directory for results.csv and report.md.")
+    audit_parser.add_argument("--pdf-dir", type=Path, default=None, help="Optional directory containing local reference PDFs.")
+    audit_parser.add_argument("--model-provider", default="openai", help="Model backend to use. Use 'none' to skip rationale generation.")
+    audit_parser.add_argument("--model-name", default="gpt-5.4-mini", help="Model name for the selected provider.")
+    audit_parser.add_argument("--cache-dir", type=Path, default=None, help="Optional cache directory for API responses.")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command != "audit":
+        parser.error("Unknown command.")
+
+    config = AuditConfig(
+        manuscript_path=args.manuscript,
+        bib_path=args.bib,
+        out_dir=args.out_dir,
+        pdf_dir=args.pdf_dir,
+        model_provider=args.model_provider,
+        model_name=args.model_name,
+        cache_dir=args.cache_dir,
+    )
+    AuditPipeline(config).run()
+    return 0
