@@ -29,11 +29,6 @@ from ref_audit.dashboard_template import render_question_panels
 print(render_question_panels(data))
 ```
 
-```{python}
-#| output: asis
-from ref_audit.dashboard_template import render_overview_and_metrics
-print(render_overview_and_metrics(data))
-```
 
 ```{python}
 #| output: asis

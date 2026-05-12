@@ -14,23 +14,23 @@ def load_report_data(path: str) -> dict[str, object]:
 def render_hero(data: dict[str, object]) -> str:
     manuscript = data["manuscript"]
     bibliography = data["bibliography"]
+    rationale_model = data["rationale_model"]
     return (
         '<section class="cqr-hero">'
         '<div class="cqr-hero-main">'
+        '<div class="cqr-hero-bar">'
+        '<div class="cqr-brand">'
+        f'<div class="cqr-tool-name">{html.escape(str(data["tool_name"]))}</div>'
         f'<h1>{html.escape(str(data["report_title"]))}</h1>'
-        '<div class="cqr-meta-list">'
+        '</div>'
+        '<div class="cqr-meta-inline">'
         f'<p><strong>Document:</strong> <a href="{html.escape(str(manuscript["uri"]), quote=True)}">{html.escape(str(manuscript["name"]))}</a></p>'
         f'<p><strong>Bibliography:</strong> <a href="{html.escape(str(bibliography["uri"]), quote=True)}">{html.escape(str(bibliography["name"]))}</a></p>'
+        f'<p><strong>Rationale model:</strong> {html.escape(str(rationale_model["label"]))}</p>'
         f'<p><strong>Analyzed on:</strong> {html.escape(str(data["analyzed_on"]))}</p>'
         '</div>'
         '</div>'
-        '<aside class="cqr-hero-note">'
-        '<div class="hero-note-title">This report answers two key questions about your references.</div>'
-        '<ol>'
-        '<li>Are references legitimate?</li>'
-        '<li>Do they fit the rationale?</li>'
-        '</ol>'
-        '</aside>'
+        '</div>'
         '</section>'
     )
 
@@ -39,7 +39,13 @@ def render_question_panels(data: dict[str, object]) -> str:
     summary = data["summary"]
     legitimacy = summary["legitimacy"]
     fit = summary["rationale_fit"]
+    confidence = summary["avg_confidence"]
     fit_active = bool(fit["active"])
+    legitimacy_note = (
+        "All references were successfully mapped to real sources."
+        if int(summary["total_citations"]) > 0 and int(legitimacy["legitimate"]["count"]) == int(summary["total_citations"])
+        else "Most references were successfully mapped to real sources."
+    )
 
     legitimacy_center = _panel_center(legitimacy, "legitimate", "Legitimate")
     legitimacy_legend = _legend_html(
@@ -103,7 +109,26 @@ def render_question_panels(data: dict[str, object]) -> str:
         )
         + legitimacy_legend
         + '</div>'
-        '<footer class="question-card-footer success">Most references were successfully mapped to real sources.</footer>'
+        + f'<footer class="question-card-footer success">{html.escape(legitimacy_note)}</footer>'
+        '</article>'
+    )
+
+    metrics_html = (
+        '<article class="question-card metrics-card">'
+        '<header class="question-card-header metrics-header">'
+        '<div>'
+        '<h2>Key Metrics</h2>'
+        '</div>'
+        '</header>'
+        '<div class="metrics-card-body">'
+        '<ul class="metric-list">'
+        f'<li><span>Total citations</span><strong>{summary["total_citations"]}</strong></li>'
+        f'<li><span>With local PDF</span><strong>{summary["with_local_pdf"]["count"]} ({summary["with_local_pdf"]["share"]}%)</strong></li>'
+        f'<li><span>Needs review</span><strong>{summary["needs_review"]["count"]} ({summary["needs_review"]["share"]}%)</strong></li>'
+        f'<li><span>Avg. confidence (fit)</span><strong>{html.escape(str(confidence["label"]))}</strong></li>'
+        f'<li><span>Manual review required</span><strong>{summary["manual_review_required"]["count"]} ({summary["manual_review_required"]["share"]}%)</strong></li>'
+        '</ul>'
+        '</div>'
         '</article>'
     )
 
@@ -123,80 +148,11 @@ def render_question_panels(data: dict[str, object]) -> str:
         f'<footer class="question-card-footer {fit_tone}">{html.escape(fit_note)}</footer>'
         '</article>'
     )
-    return '<section class="question-grid">' + legitimacy_html + fit_html + '</section>'
+    return '<section class="question-grid">' + legitimacy_html + fit_html + metrics_html + '</section>'
 
 
 def render_overview_and_metrics(data: dict[str, object]) -> str:
-    summary = data["summary"]
-    total = int(summary["total_citations"])
-    legitimacy = summary["legitimacy"]
-    fit = summary["rationale_fit"]
-    confidence = summary["avg_confidence"]
-    fit_active = bool(fit["active"])
-
-    legitimacy_bar = _stacked_bar_html(
-        [legitimacy["legitimate"], legitimacy["metadata_review"], legitimacy["unresolved"]],
-        inactive=False,
-    )
-    if fit_active:
-        fit_bar = _stacked_bar_html(
-            [fit["strong_fit"], fit["partial_fit"], fit["weak_fit"], fit["not_assessed"]],
-            inactive=False,
-        )
-    else:
-        fit_bar = _stacked_bar_html([fit["not_assessed"]], inactive=True)
-
-    legitimacy_legend = _mini_legend_html(
-        [
-            ("legitimate", legitimacy["legitimate"]),
-            ("metadata_review", legitimacy["metadata_review"]),
-            ("unresolved", legitimacy["unresolved"]),
-        ],
-        inactive=False,
-    )
-    fit_legend = _mini_legend_html(
-        [
-            ("strong_fit", fit["strong_fit"]),
-            ("partial_fit", fit["partial_fit"]),
-            ("weak_fit", fit["weak_fit"]),
-            ("not_assessed", fit["not_assessed"]),
-        ],
-        inactive=not fit_active,
-    )
-
-    metrics = (
-        '<article class="overview-card key-metrics">'
-        '<h3>Key Metrics</h3>'
-        '<ul class="metric-list">'
-        f'<li><span>Total citations</span><strong>{total}</strong></li>'
-        f'<li><span>With local PDF</span><strong>{summary["with_local_pdf"]["count"]} ({summary["with_local_pdf"]["share"]}%)</strong></li>'
-        f'<li><span>Needs review</span><strong>{summary["needs_review"]["count"]} ({summary["needs_review"]["share"]}%)</strong></li>'
-        f'<li><span>Avg. confidence (fit)</span><strong>{html.escape(str(confidence["label"]))}</strong></li>'
-        f'<li><span>Manual review required</span><strong>{summary["manual_review_required"]["count"]} ({summary["manual_review_required"]["share"]}%)</strong></li>'
-        '</ul>'
-        '</article>'
-    )
-
-    return (
-        '<section class="overview-grid">'
-        '<article class="overview-card wide">'
-        f'<h3>Overview of All Citations ({total} total)</h3>'
-        '<div class="overview-bars">'
-        '<div class="overview-block">'
-        '<h4>Legitimacy <span>Are they legitimate?</span></h4>'
-        + legitimacy_bar
-        + legitimacy_legend
-        + '</div>'
-        '<div class="overview-block">'
-        '<h4>Rationale Fit <span>Do they fit the rationale?</span></h4>'
-        + fit_bar
-        + fit_legend
-        + '</div>'
-        '</div>'
-        '</article>'
-        + metrics
-        + '</section>'
-    )
+    return ""
 
 
 def render_citation_table(data: dict[str, object]) -> str:

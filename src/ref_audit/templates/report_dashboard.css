@@ -20,6 +20,10 @@ body {
 main.content {
   max-width: min(1660px, calc(100vw - 3rem));
 }
+main.content > h1:first-child,
+main.content > header:first-child {
+  display: none;
+}
 .cqr-hero,
 .question-grid,
 .overview-grid,
@@ -28,47 +32,61 @@ main.content {
   margin-bottom: 1.75rem;
 }
 .cqr-hero {
-  display: grid;
-  grid-template-columns: 1.3fr 0.7fr;
-  gap: 1rem;
-  padding: 1.4rem 1.5rem;
+  display: block;
+  padding: 1rem 1.35rem;
   border: 1px solid var(--cqr-border);
   border-radius: 22px;
   background: rgba(255,255,255,0.94);
   box-shadow: var(--cqr-shadow);
 }
 .cqr-hero h1 {
-  margin: 0 0 0.65rem;
-  font-size: 2.5rem;
-  line-height: 1.05;
+  margin: 0;
+  font-size: 2.15rem;
+  line-height: 1.02;
   letter-spacing: -0.03em;
+}
+.cqr-tool-name {
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cqr-muted);
+  margin-bottom: 0.28rem;
+}
+.cqr-hero-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.8rem 1.2rem;
+}
+.cqr-brand {
+  display: grid;
+  gap: 0.1rem;
+}
+.cqr-meta-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+.cqr-meta-inline p {
+  margin: 0;
+  color: var(--cqr-muted);
+  font-size: 0.97rem;
+  white-space: nowrap;
 }
 .cqr-hero p {
   margin: 0.35rem 0;
   color: var(--cqr-muted);
   font-size: 1.02rem;
 }
-.cqr-hero-note {
-  border: 1px solid var(--cqr-border);
-  border-radius: 18px;
-  background: linear-gradient(180deg, #f8fbff 0%, #f4f8ff 100%);
-  padding: 1rem 1.05rem;
-}
-.hero-note-title {
-  font-weight: 700;
-  margin-bottom: 0.6rem;
-}
-.cqr-hero-note ol {
-  margin: 0;
-  padding-left: 1.2rem;
-}
-.cqr-hero-note li + li {
-  margin-top: 0.45rem;
-}
 .question-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(280px, 0.65fr);
   gap: 1rem;
+  align-items: stretch;
 }
 .question-card,
 .overview-card,
@@ -245,6 +263,22 @@ main.content {
   margin-bottom: 0.8rem;
 }
 .stack-segment { height: 100%; }
+.metrics-card {
+  display: flex;
+  flex-direction: column;
+}
+.metrics-header {
+  padding-bottom: 0.35rem;
+}
+.metrics-card-body {
+  padding: 0 1.25rem 1.25rem;
+  margin: auto 0;
+  display: flex;
+  align-items: center;
+}
+.metrics-card .metric-list {
+  width: 100%;
+}
 .metric-list {
   list-style: none;
   padding: 0;

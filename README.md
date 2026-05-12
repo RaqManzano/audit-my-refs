@@ -84,7 +84,7 @@ The tool writes:
 - `results.csv`: one row per sentence-citation pair
 - `report_data.json`: structured data for Quarto templates
 - `report.qmd`: generated report template source used for the run
-- `report.html`: the primary interactive review report
+- `report.html`: the primary interactive review report, with the default dashboard surfacing run metadata such as the manuscript, bibliography, rationale model, and analysis date in the header
 
 Important output columns now include:
 

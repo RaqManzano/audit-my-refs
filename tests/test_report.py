@@ -142,18 +142,52 @@ class ReportTests(unittest.TestCase):
         self.assertIn("PDF", rendered)
         self.assertIn("Clear", rendered)
 
+    def test_render_question_panels_uses_all_when_legitimacy_is_100_percent(self) -> None:
+        data = {
+            "summary": {
+                "total_citations": 2,
+                "avg_confidence": {"label": "High"},
+                "legitimacy": {
+                    "legitimate": {"count": 2, "share": 100, "label": "Legitimate", "color": "#31b44b"},
+                    "metadata_review": {"count": 0, "share": 0, "label": "Metadata review", "color": "#f59e0b"},
+                    "unresolved": {"count": 0, "share": 0, "label": "Unresolved", "color": "#ef4444"},
+                },
+                "rationale_fit": {
+                    "active": False,
+                    "strong_fit": {"count": 0, "share": 0, "label": "Strong fit", "color": "#31b44b"},
+                    "partial_fit": {"count": 0, "share": 0, "label": "Partial fit", "color": "#facc15"},
+                    "weak_fit": {"count": 0, "share": 0, "label": "Weak fit", "color": "#ef4444"},
+                    "not_assessed": {"count": 2, "share": 100, "label": "Not assessed", "color": "#c9ced6"},
+                },
+                "with_local_pdf": {"count": 2, "share": 100},
+                "needs_review": {"count": 0, "share": 0},
+                "manual_review_required": {"count": 0, "share": 0},
+            }
+        }
+        from ref_audit.dashboard_template import render_question_panels
+        rendered = render_question_panels(data)
+        self.assertIn("All references were successfully mapped to real sources.", rendered)
+        self.assertNotIn("Most references were successfully mapped to real sources.", rendered)
+
     def test_render_hero_includes_bibliography_and_document_links(self) -> None:
         data = {
+            "tool_name": "audit-my-refs",
             "report_title": "Citation Quality Report",
             "analyzed_on": "May 12, 2026",
             "manuscript": {"name": "draft.qmd", "uri": "file:///tmp/draft.qmd"},
             "bibliography": {"name": "refs.bib", "uri": "file:///tmp/refs.bib"},
+            "rationale_model": {"label": "none"},
         }
         hero = render_hero(data)
+        self.assertIn("audit-my-refs", hero)
         self.assertIn("Document:", hero)
         self.assertIn("draft.qmd", hero)
         self.assertIn("Bibliography:", hero)
         self.assertIn("refs.bib", hero)
+        self.assertIn("Rationale model:", hero)
+        self.assertIn("none", hero)
+        self.assertNotIn("This report answers two key questions", hero)
+        self.assertNotIn("Compact audit summary for this run.", hero)
 
     def test_builds_report_data_with_active_flag(self) -> None:
         rows = [
@@ -178,12 +212,15 @@ class ReportTests(unittest.TestCase):
             manuscript_path=Path("/tmp/example.qmd"),
             bib_path=Path("/tmp/references.bib"),
             rationale_evaluation_active=False,
+            model_provider="none",
+            model_name="gemma3:4b",
         )
 
         self.assertEqual(data["summary"]["total_citations"], 2)
         self.assertFalse(data["summary"]["rationale_fit"]["active"])
         self.assertEqual(data["summary"]["legitimacy"]["legitimate"]["count"], 1)
         self.assertEqual(data["summary"]["rationale_fit"]["not_assessed"]["count"], 1)
+        self.assertEqual(data["rationale_model"]["label"], "none")
         self.assertIn("rows", data)
         self.assertEqual(data["rows"][0]["source"]["label"], "Crossref")
 
@@ -224,6 +261,8 @@ class ReportTests(unittest.TestCase):
                     report_qmd,
                     template_path=custom_template,
                     rationale_evaluation_active=True,
+                    model_provider="ollama",
+                    model_name="gemma3:4b",
                 )
 
             self.assertTrue(report_qmd.exists())
@@ -262,6 +301,8 @@ class ReportTests(unittest.TestCase):
                     Path("/tmp/references.bib"),
                     report_qmd,
                     rationale_evaluation_active=True,
+                    model_provider="ollama",
+                    model_name="gemma3:4b",
                 )
 
             self.assertTrue((out_dir / "report_dashboard.css").exists())

@@ -80,6 +80,8 @@ def write_report(
     *,
     template_path: Path | None = None,
     rationale_evaluation_active: bool,
+    model_provider: str,
+    model_name: str,
 ) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     report_data_path = output_path.parent / "report_data.json"
@@ -88,6 +90,8 @@ def write_report(
         manuscript_path=manuscript_path.resolve(),
         bib_path=bib_path.resolve(),
         rationale_evaluation_active=rationale_evaluation_active,
+        model_provider=model_provider,
+        model_name=model_name,
     )
     report_data_path.write_text(json.dumps(report_data, indent=2), encoding="utf-8")
 
@@ -117,6 +121,8 @@ def build_report_data(
     manuscript_path: Path,
     bib_path: Path,
     rationale_evaluation_active: bool,
+    model_provider: str,
+    model_name: str,
 ) -> dict[str, object]:
     total = len(rows)
     legitimacy_counts = _count_by(rows, "legitimacy_status", LEGITIMACY_META)
@@ -124,6 +130,12 @@ def build_report_data(
     confidence_counts = _count_by(rows, "confidence", CONFIDENCE_META)
     local_pdfs = sum(row.local_pdf_available for row in rows)
     needs_review = sum(row.manual_review_needed for row in rows)
+
+    model_summary = _model_summary(
+        rationale_evaluation_active=rationale_evaluation_active,
+        model_provider=model_provider,
+        model_name=model_name,
+    )
 
     summary = {
         "total_citations": total,
@@ -141,9 +153,11 @@ def build_report_data(
     }
 
     return {
+        "tool_name": "audit-my-refs",
         "report_title": "Citation Quality Report",
         "document_name": manuscript_path.name,
         "analyzed_on": _format_date(datetime.now()),
+        "rationale_model": model_summary,
         "manuscript": {
             "name": manuscript_path.name,
             "path": str(manuscript_path),
@@ -256,6 +270,19 @@ def _decorate_counts(
 
 def _metric(count: int, total: int) -> dict[str, object]:
     return {"count": count, "share": _share(count, total)}
+
+
+def _model_summary(*, rationale_evaluation_active: bool, model_provider: str, model_name: str) -> dict[str, str]:
+    if not rationale_evaluation_active:
+        return {"provider": "none", "name": "none", "label": "none"}
+
+    provider = model_provider.strip().lower() or "unknown"
+    name = model_name.strip() or "unknown"
+    return {
+        "provider": provider,
+        "name": name,
+        "label": f"{name} ({provider})",
+    }
 
 
 def _share(count: int, total: int) -> int:

@@ -38,3 +38,10 @@ Rationale:
 - Documented that the bundled question-card icons come from the open-source Tabler Icons project under the MIT license, so the asset provenance is explicit in the repository.
 - Tightened and reordered the interactive citation table so the review workflow is clearer: title and claim are separated, links are consolidated, and deterministic-only rows read as clear rather than incorrectly implying review failure.
 - Adjusted table layout and report width to reduce wasted space and improve readability on wide screens.
+
+Compact dashboard header and summary layout
+Rationale:
+- Removed the explanatory hero aside because it repeated information the dashboard already communicates visually.
+- Surfaced run metadata directly in the header, including the rationale model used for the audit or `none` when no model-backed rationale step was run.
+- Removed the redundant overview block and moved key metrics into the top dashboard row so the summary area is denser and easier to scan.
+- Tightened the metrics card spacing so it reads as a filled summary panel rather than an underused container.

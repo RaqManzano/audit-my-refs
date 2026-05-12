@@ -68,6 +68,8 @@ class AuditPipeline:
             self.config.out_dir / "report.qmd",
             template_path=self.config.report_template,
             rationale_evaluation_active=self._rationale_evaluation_active(),
+            model_provider=self.config.model_provider,
+            model_name=self.config.model_name,
         )
         return rows
 
