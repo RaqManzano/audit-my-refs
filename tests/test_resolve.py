@@ -60,6 +60,16 @@ class FakeEuropePMC:
             }
         if doi == "10.2000/nutrition":
             return {"pmid": "222222", "abstractText": ""}
+        if doi == "10.3000/fallback":
+            return {
+                "title": "Fallback biomedical paper",
+                "authorString": "Taylor A; Smith B",
+                "pubYear": "2022",
+                "doi": "10.3000/fallback",
+                "pmid": "333333",
+                "pmcid": "PMC333333",
+                "abstractText": "Fallback abstract text.",
+            }
         return None
 
 
@@ -120,6 +130,27 @@ class ResolveTests(unittest.TestCase):
 
             self.assertTrue(resolved.local_pdf_available)
             self.assertEqual(Path(resolved.reference_link), pdf_path.resolve())
+
+    def test_falls_back_to_europe_pmc_when_crossref_fails(self) -> None:
+        resolver = MetadataResolver(crossref=FakeCrossref(), europe_pmc=FakeEuropePMC(), pdf_matcher=PdfMatcher(None))
+        entry = BibEntry(
+            entry_type="article",
+            citation_key="fallback2022",
+            fields={
+                "title": "Fallback biomedical paper",
+                "author": "Taylor, Alice and Smith, Bob",
+                "year": "2022",
+                "doi": "10.3000/fallback",
+            },
+            raw_text="",
+        )
+        resolved = resolver.resolve_entry("fallback2022", entry)
+
+        self.assertTrue(resolved.reference_exists)
+        self.assertTrue(resolved.metadata_match)
+        self.assertEqual(resolved.pmid, "333333")
+        self.assertEqual(resolved.record_url, "https://europepmc.org/article/PMC/PMC333333")
+        self.assertTrue(resolved.abstract_available)
 
 
 if __name__ == "__main__":

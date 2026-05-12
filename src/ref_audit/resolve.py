@@ -22,7 +22,25 @@ def first_author_last_name(author_field: str) -> str:
     if "," in first_author:
         return normalize_text(first_author.split(",", 1)[0])
     parts = first_author.split()
+    if len(parts) >= 2 and re.fullmatch(r"[A-Za-z.]+", parts[-1]) and len(parts[-1].replace(".", "")) <= 3:
+        return normalize_text(parts[0])
     return normalize_text(parts[-1] if parts else "")
+
+
+def authors_from_entry(entry: BibEntry) -> list[str]:
+    author_field = entry.get("author")
+    if not author_field:
+        return []
+    return [part.strip() for part in author_field.split(" and ") if part.strip()]
+
+
+def split_author_string(author_text: str) -> list[str]:
+    cleaned = re.sub(r"\bet al\.?$", "", author_text).strip().strip(";")
+    if not cleaned:
+        return []
+    if ";" in cleaned:
+        return [part.strip() for part in cleaned.split(";") if part.strip()]
+    return [part.strip() for part in cleaned.split(" and ") if part.strip()]
 
 
 def discover_default_pdf_dirs(home: Path | None = None) -> list[Path]:
@@ -161,6 +179,11 @@ class MetadataResolver:
             rows=5,
         )
         if not candidates:
+            europe_pmc_resolved = self._resolve_from_europe_pmc(citation_key, entry)
+            if europe_pmc_resolved:
+                europe_pmc_resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, europe_pmc_resolved)
+                return europe_pmc_resolved
+
             resolved = ResolvedReference(citation_key=citation_key, notes=["No Crossref match found."])
             resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, resolved)
             return resolved
@@ -200,6 +223,15 @@ class MetadataResolver:
         resolved.metadata_match = self._metadata_match(entry, resolved)
         self._enrich(resolved, entry)
         resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, resolved)
+        return resolved
+
+    def _resolve_from_europe_pmc(self, citation_key: str, entry: BibEntry) -> ResolvedReference | None:
+        record = self.europe_pmc.enrich(doi=entry.doi, pmid=entry.pmid, title=entry.get("title"))
+        if not record:
+            return None
+
+        resolved = self._from_europe_pmc(citation_key, entry, record)
+        resolved.metadata_match = self._metadata_match(entry, resolved)
         return resolved
 
     def _match_by_doi(self, doi: str, candidates: list[dict]) -> dict | None:
@@ -285,6 +317,37 @@ class MetadataResolver:
             doi=doi.strip(),
             doi_url=f"https://doi.org/{doi.strip()}" if doi else "",
         )
+        return resolved
+
+    def _from_europe_pmc(self, citation_key: str, entry: BibEntry, record: dict) -> ResolvedReference:
+        title = str(record.get("title", "")).strip() or entry.get("title")
+        author_text = str(record.get("authorString", "")).strip()
+        authors = split_author_string(author_text) if author_text else authors_from_entry(entry)
+        year = str(record.get("pubYear", "")).strip() or entry.get("year")
+        doi = str(record.get("doi", "")).strip() or entry.doi
+        pmid = str(record.get("pmid", "")).strip() or entry.pmid
+        abstract = str(record.get("abstractText", "")).strip()
+
+        resolved = ResolvedReference(
+            citation_key=citation_key,
+            reference_exists=True,
+            metadata_match=False,
+            resolved_title=title,
+            resolved_authors=authors,
+            resolved_year=year,
+            doi=doi,
+            pmid=pmid,
+            abstract_text=abstract,
+            doi_url=f"https://doi.org/{doi}" if doi else "",
+        )
+
+        if record.get("pmcid"):
+            resolved.record_url = f"https://europepmc.org/article/PMC/{record['pmcid']}"
+        elif pmid:
+            resolved.record_url = f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/"
+        elif doi:
+            resolved.record_url = f"https://doi.org/{doi}"
+
         return resolved
 
     def _metadata_match(self, entry: BibEntry, resolved: ResolvedReference) -> bool:

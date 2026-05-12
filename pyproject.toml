@@ -11,7 +11,9 @@ requires-python = ">=3.11"
 authors = [
   { name = "OpenAI Codex" }
 ]
-dependencies = []
+dependencies = [
+  "certifi>=2024.0.0",
+]
 
 [project.scripts]
 audit-my-refs = "ref_audit.cli:main"

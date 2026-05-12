@@ -22,7 +22,7 @@ class DisabledRationaleProvider:
         return RationaleResult(
             support_rationale="",
             evidence_snippet="",
-            confidence="low",
+            confidence="not_assessed",
             manual_review_needed=True,
             notes=[self.reason],
         )

@@ -54,11 +54,11 @@ def write_report(
     abstract_coverage = sum(row.abstract_available for row in rows)
     local_pdfs = sum(row.local_pdf_available for row in rows)
     manual_review = sum(row.manual_review_needed for row in rows)
-    low_confidence = [row for row in rows if row.confidence == "low"]
     unresolved_rows = [row for row in rows if not row.reference_exists]
     medium_confidence = sum(row.confidence == "medium" for row in rows)
     high_confidence = sum(row.confidence == "high" for row in rows)
     low_confidence_count = sum(row.confidence == "low" for row in rows)
+    not_assessed_count = sum(row.confidence == "not_assessed" for row in rows)
     verified = sum(row.reference_exists and row.metadata_match for row in rows)
     resolved_needs_check = sum(row.reference_exists and not row.metadata_match for row in rows)
     evidence_missing = sum(row.reference_exists and not row.abstract_available for row in rows)
@@ -89,6 +89,7 @@ def write_report(
             ("High", high_confidence, "#2f855a"),
             ("Medium", medium_confidence, "#d69e2e"),
             ("Low", low_confidence_count, "#c53030"),
+            ("Not assessed", not_assessed_count, "#718096"),
         ],
     )
 
@@ -134,6 +135,7 @@ def write_report(
             ("High", high_confidence, "🟢"),
             ("Medium", medium_confidence, "🟡"),
             ("Low", low_confidence_count, "🔴"),
+            ("Not assessed", not_assessed_count, "⚪"),
         ]:
             handle.write(
                 f"| {icon} {label} | {count} | {_percent(count, total)} | {_mini_bar(count, total)} |\n"
@@ -149,6 +151,7 @@ def write_report(
         handle.write("## Interpretation Notes\n\n")
         handle.write("- `Unresolved` means the tool could not confidently map the citation to a real reference.\n")
         handle.write("- `Manual review needed` is broader: it also includes resolved citations with weak or missing evidence.\n")
+        handle.write("- `Not assessed` means rationale generation was intentionally skipped or could not be attempted.\n")
         handle.write("- If a fully online run shows mostly unresolved citations, common causes are API/network problems or genuinely ambiguous metadata.\n\n")
 
         handle.write("## Unresolved References\n\n")
@@ -164,7 +167,7 @@ def write_report(
             handle.write("\n")
 
         handle.write("## Attention Needed\n\n")
-        flagged = [row for row in low_confidence if row.manual_review_needed]
+        flagged = [row for row in rows if row.manual_review_needed]
         if not flagged:
             handle.write("✅ None.\n")
         else:
@@ -182,7 +185,9 @@ def write_report(
         handle.write("| Citation | Location | Status | Rationale |\n")
         handle.write("| --- | --- | --- | --- |\n")
         for row in rows:
-            if row.reference_exists and row.metadata_match and not row.manual_review_needed:
+            if row.reference_exists and row.metadata_match and row.confidence == "not_assessed":
+                status = "⚪ rationale skipped"
+            elif row.reference_exists and row.metadata_match and not row.manual_review_needed:
                 status = "✅ verified"
             elif row.reference_exists and row.metadata_match:
                 status = "🟡 evidence review"
@@ -211,13 +216,13 @@ def _mini_bar(count: int, total: int, width: int = 12) -> str:
 
 
 def _location_link(row: AuditRow) -> str:
-    target = f"{Path(row.manuscript_link.split(':', 1)[0]).resolve()}:{row.source_line}"
+    target = _file_uri(Path(row.manuscript_link.split(":", 1)[0]))
     label = f"{row.section_heading} L{row.source_line}"
-    return f"[{label}](<{target}>)"
+    return f"[{label}]({target})"
 
 
 def _markdown_file_link(path: Path, label: str) -> str:
-    return f"[{label}](<{path}>)"
+    return f"[{label}]({_file_uri(path)})"
 
 
 def _external_or_file_link(target: str, label: str) -> str:
@@ -226,7 +231,11 @@ def _external_or_file_link(target: str, label: str) -> str:
     parsed = urlparse(target)
     if parsed.scheme in {"http", "https"}:
         return f"[{label}]({target})"
-    return f"[{label}](<{Path(target).resolve()}>)"
+    return f"[{label}]({_file_uri(Path(target))})"
+
+
+def _file_uri(path: Path) -> str:
+    return path.resolve().as_uri()
 
 
 def _write_bar_chart(path: Path, title: str, series: list[tuple[str, int, str]]) -> None:

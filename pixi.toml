@@ -8,6 +8,8 @@ platforms = ["osx-arm64", "osx-64", "linux-64"]
 [dependencies]
 python = ">=3.11,<3.15"
 pip = "*"
+ca-certificates = "*"
+certifi = "*"
 
 [pypi-dependencies]
 audit-my-refs = { path = ".", editable = true }
@@ -16,7 +18,9 @@ audit-my-refs = { path = ".", editable = true }
 test = "python -m unittest discover -s tests -v"
 manual-test = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --out-dir manual_test_output --model-provider none"
 manual-test-pdf = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --pdf-dir examples/reference_pdfs --out-dir manual_test_output_pdf --model-provider none"
-manual-test-llm = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --out-dir manual_test_output_llm --model-provider openai --model-name gpt-5.4-mini"
-manual-test-llm-pdf = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --pdf-dir examples/reference_pdfs --out-dir manual_test_output_llm_pdf --model-provider openai --model-name gpt-5.4-mini"
+manual-test-llm = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --out-dir manual_test_output_llm --model-provider ollama --model-name gemma3:4b"
+manual-test-llm-pdf = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --pdf-dir examples/reference_pdfs --out-dir manual_test_output_llm_pdf --model-provider ollama --model-name gemma3:4b"
+manual-test-openai = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --out-dir manual_test_output_openai --model-provider openai --model-name gpt-5.4-mini"
+manual-test-openai-pdf = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --pdf-dir examples/reference_pdfs --out-dir manual_test_output_openai_pdf --model-provider openai --model-name gpt-5.4-mini"
 manual-test-ollama = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --out-dir manual_test_output_ollama --model-provider ollama --model-name gemma3:4b"
 manual-test-ollama-pdf = "audit-my-refs audit --manuscript examples/readme_demo.qmd --bib examples/readme_demo.bib --pdf-dir examples/reference_pdfs --out-dir manual_test_output_ollama_pdf --model-provider ollama --model-name gemma3:4b"
