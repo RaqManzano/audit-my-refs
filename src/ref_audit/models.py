@@ -111,6 +111,18 @@ class AuditRow:
     manual_review_needed: bool
     notes: str
 
+    @property
+    def dashboard_status(self) -> str:
+        if self.reference_exists and self.metadata_match and self.confidence == "not_assessed":
+            return "rationale_skipped"
+        if self.reference_exists and self.metadata_match and not self.manual_review_needed:
+            return "verified"
+        if self.reference_exists and self.metadata_match:
+            return "evidence_review"
+        if self.reference_exists:
+            return "metadata_review"
+        return "unresolved"
+
     def to_csv_row(self) -> dict[str, str]:
         return {
             "sentence_id": self.sentence_id,

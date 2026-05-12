@@ -16,7 +16,7 @@ def build_parser() -> argparse.ArgumentParser:
     audit_parser = subparsers.add_parser("audit", help="Run a citation audit.")
     audit_parser.add_argument("--manuscript", required=True, type=Path, help="Path to a .qmd or .Rmd manuscript.")
     audit_parser.add_argument("--bib", required=True, type=Path, help="Path to a BibTeX bibliography file.")
-    audit_parser.add_argument("--out-dir", required=True, type=Path, help="Directory for results.csv and report.md.")
+    audit_parser.add_argument("--out-dir", required=True, type=Path, help="Directory for results.csv, report.qmd, and report.html.")
     audit_parser.add_argument(
         "--pdf-dir",
         type=Path,

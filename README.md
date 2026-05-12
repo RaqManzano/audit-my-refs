@@ -65,7 +65,8 @@ audit-my-refs audit \
 The tool writes:
 
 - `results.csv`: one row per sentence-citation pair
-- `report.md`: a readable summary of unresolved references, evidence availability, and manual-review flags
+- `report.qmd`: generated Quarto dashboard source
+- `report.html`: the primary interactive review report
 
 Important output columns:
 
@@ -121,7 +122,8 @@ pixi run manual-test
 This writes:
 
 - `manual_test_output/results.csv`
-- `manual_test_output/report.md`
+- `manual_test_output/report.qmd`
+- `manual_test_output/report.html`
 
 To test local PDF matching, place PDFs in [examples/reference_pdfs/README.md](examples/reference_pdfs/README.md):
 
@@ -188,6 +190,7 @@ Important note:
 - `tests/fixtures/` contains mocked-test data and is not meant to be a realistic live API demo.
 - `pixi run manual-test` now uses `examples/readme_demo.qmd` and `examples/readme_demo.bib`, which contain literature references used by the project documentation.
 - The repository includes `examples/reference_pdfs/` as a dedicated local-PDF drop folder for smoke tests.
+- The dashboard is now HTML-first: `report.qmd` is generated as source and rendered to `report.html` via Quarto.
 - If you previously ran an older demo, remove the corresponding `manual_test_output*` directory before rerunning so stale cached API responses do not confuse the results.
 - The `manual-test-llm*` tasks now use a running local Ollama instance and a pulled model such as `gemma3:4b`.
 - The `manual-test-openai*` tasks require `OPENAI_API_KEY` to be set.

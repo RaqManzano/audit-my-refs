@@ -60,7 +60,7 @@ class AuditPipeline:
             rows.append(self._build_row(mention, entry, resolved, rationale))
 
         write_results_csv(rows, self.config.out_dir / "results.csv")
-        write_report(rows, self.config.manuscript_path, self.config.bib_path, self.config.out_dir / "report.md")
+        write_report(rows, self.config.manuscript_path, self.config.bib_path, self.config.out_dir / "report.qmd")
         return rows
 
     def _build_resolver(self) -> MetadataResolver:

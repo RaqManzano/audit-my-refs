@@ -93,9 +93,11 @@ class AuditAcceptanceTests(unittest.TestCase):
 
             self.assertEqual(len(rows), 4)
             self.assertTrue((out_dir / "results.csv").exists())
-            self.assertTrue((out_dir / "report.md").exists())
-            self.assertTrue((out_dir / "charts" / "overview.svg").exists())
-            self.assertTrue((out_dir / "charts" / "confidence.svg").exists())
+            self.assertTrue((out_dir / "report.qmd").exists())
+            self.assertTrue((out_dir / "report.html").exists())
+            self.assertFalse((out_dir / "report.md").exists())
+            self.assertTrue((out_dir / "charts" / "status_overview.svg").exists())
+            self.assertTrue((out_dir / "charts" / "confidence_overview.svg").exists())
             self.assertTrue(rows[0].reference_link.endswith("smith2020.pdf"))
             self.assertTrue(rows[-1].manual_review_needed)
 
@@ -104,6 +106,10 @@ class AuditAcceptanceTests(unittest.TestCase):
             self.assertEqual(len(csv_rows), 4)
             self.assertTrue(csv_rows[0]["manuscript_link"].endswith(":8"))
             self.assertEqual(csv_rows[2]["confidence"], "medium")
+            report_qmd = (out_dir / "report.qmd").read_text(encoding="utf-8")
+            self.assertIn("# Citations", report_qmd)
+            self.assertIn("Rationale skipped", report_qmd)
+            self.assertNotIn("Attention Needed", report_qmd)
 
 
 if __name__ == "__main__":
