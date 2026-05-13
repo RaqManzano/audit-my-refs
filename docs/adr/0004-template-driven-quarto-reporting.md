@@ -11,7 +11,7 @@ The reporting layer will be split into two parts:
 1. Python will produce structured audit outputs such as `results.csv` and `report_data.json`.
 2. Quarto templates will consume that structured data to render the human-facing report.
 
-The default report will be bundled with the project, but users may supply their own Quarto template. For the default dashboard, the interactive citation table may be implemented through a Quarto-compatible table layer rather than handwritten client-side filtering.
+The default report will be bundled with the project, but users may supply their own Quarto template. The default dashboard includes a maintained built-in citation review table component, and template customization is therefore strongest at the page/layout level rather than at the table-engine level.
 
 ## Rationale
 
@@ -29,7 +29,7 @@ It also supports a more realistic workflow for users who want to adapt the repor
 ## Consequences
 
 - Report generation is more modular and easier to maintain.
-- Users can provide their own Quarto templates without changing the audit pipeline.
+- Users can provide their own Quarto templates without changing the audit pipeline, but the built-in citation review table remains the primary maintained interaction model.
 - The default dashboard can evolve visually without forcing changes to the underlying audit logic.
 - Bundled visual assets should be documented transparently when they come from third-party open-source sources; the default question-card SVG icons are taken from Tabler Icons under the MIT license.
 - The output contract now includes a structured intermediate artifact, `report_data.json`, in addition to the final `report.html`.

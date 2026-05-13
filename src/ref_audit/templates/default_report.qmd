@@ -36,3 +36,7 @@ from ref_audit.dashboard_template import render_citation_table
 print(render_citation_table(data))
 ```
 
+
+```{=html}
+<script src="report_dashboard.js"></script>
+```

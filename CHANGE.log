@@ -45,3 +45,14 @@ Rationale:
 - Surfaced run metadata directly in the header, including the rationale model used for the audit or `none` when no model-backed rationale step was run.
 - Removed the redundant overview block and moved key metrics into the top dashboard row so the summary area is denser and easier to scan.
 - Tightened the metrics card spacing so it reads as a filled summary panel rather than an underused container.
+
+Revert citation table from itables to a built-in review component
+Rationale:
+- The review workflow benefited more from a visually controlled, domain-specific table than from a generic dataframe-style widget.
+- Returning to a built-in JavaScript table simplified the dependency surface while preserving the interactions that matter for citation review, such as filtering and expandable details.
+- The default dashboard remains template-driven at the page level, but the citation review table is now treated as a maintained built-in component.
+
+Key metrics dashboard icon and runtime dependency notes
+Rationale:
+- Added a dedicated icon for the key-metrics card so the top dashboard row uses a consistent visual language across all three summary panels.
+- Clarified in the documentation that OpenAI is an external API dependency and Ollama is an external local runtime, rather than implying either is fully managed by Pixi.

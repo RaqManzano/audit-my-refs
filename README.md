@@ -4,12 +4,14 @@
 
 This tool assists review. It does not certify that a scientific claim is true, and it does not replace human judgment.
 
+Developed with the help of OpenAI Codex.
+
 ## Why this design
 
 - Reference existence and metadata matching are deterministic and API-backed.
 - Support is represented as a rationale plus an explicit fit category, not a binary verdict.
 - The model backend is provider-agnostic by design, with local open models through Ollama as the default example path.
-- The report layer is template-driven: Python writes structured data and Quarto handles presentation, with the citation details table rendered interactively through `itables`.
+- The report layer is template-driven: Python writes structured data and Quarto handles presentation, with the citation details table implemented as a built-in JavaScript review component in the default dashboard.
 - Local PDFs improve traceability, but v1 does not extract evidence text from them.
 
 ## Installation with pixi
@@ -20,9 +22,15 @@ pixi install
 
 If the manual checks previously showed every live reference as unresolved inside Pixi, that was caused by missing certificate trust configuration in the Pixi Python environment. After pulling the latest changes, rerun `pixi install` once so the CA bundle dependencies are present.
 
-The Pixi environment now also includes `quarto` and `jupyter`, so the bundled dashboard template can be rendered without relying on separate system installs. The default interactive citation table is rendered with `itables`.
+The Pixi environment now also includes `quarto` and `jupyter`, so the bundled dashboard template can be rendered without relying on separate system installs.
 
 Pixi is pinned to `Python 3.12` for environment stability, mainly because the Jupyter-backed report rendering stack is more reliable there than on very new Python releases.
+
+## Runtime dependencies
+
+- `OpenAI` is not a system-installed runtime for this project; the tool talks to the OpenAI API over HTTP and requires network access plus `OPENAI_API_KEY`.
+- `Ollama` is an external local runtime. The audit tool can call a running Ollama server from the Pixi-managed Python environment, but Ollama itself and the model weights are not installed or managed by Pixi.
+- `Quarto` and `Jupyter` are included in the Pixi environment for report rendering.
 
 For a local no-API-cost model backend, install Ollama and pull a model such as:
 
@@ -52,7 +60,7 @@ audit-my-refs audit \
   --report-template path/to/custom_report.qmd
 ```
 
-Custom report templates can read the generated JSON by including the placeholder `__REPORT_DATA_PATH__` in the template source. The tool replaces that placeholder with the concrete `report_data.json` path before rendering. If a custom template wants an interactive table, it can reuse `itables` or another Quarto-compatible table layer.
+Custom report templates can read the generated JSON by including the placeholder `__REPORT_DATA_PATH__` in the template source. The tool replaces that placeholder with the concrete `report_data.json` path before rendering. In practice, the built-in interactive citation review table is maintained as part of the default dashboard rather than a generic swappable widget layer.
 
 If `--pdf-dir` is omitted, the tool will try common local-library roots first:
 
@@ -111,13 +119,13 @@ Important output columns now include:
 - `src/ref_audit/resolve.py`: Crossref, Europe PMC, and local PDF resolution
 - `src/ref_audit/providers/`: provider interface plus Ollama and OpenAI backends
 - `src/ref_audit/dashboard_template.py`: helper functions used by the bundled Quarto template
-- `src/ref_audit/templates/`: bundled default Quarto template and its dashboard assets
+- `src/ref_audit/templates/`: bundled default Quarto template and its dashboard assets, including the built-in table script
 
 ## Bundled dashboard assets
 
 - The default dashboard includes bundled SVG icons for the top question cards.
 - These icons were taken from `Tabler Icons`, which are open source and distributed under the `MIT` license.
-- The current bundled files are `src/ref_audit/templates/icon-legitimacy.svg` and `src/ref_audit/templates/icon-rationale.svg`.
+- The current bundled files are `src/ref_audit/templates/icon-legitimacy.svg`, `src/ref_audit/templates/icon-rationale.svg`, and `src/ref_audit/templates/icon-key-metrics.svg`.
 - This is documented explicitly to keep the report assets transparent and attributable.
 
 ## Testing
@@ -128,7 +136,7 @@ pixi run test
 
 ## Manual test
 
-There are now six manual smoke-test modes:
+There are now eight manual smoke-test modes:
 
 - `pixi run manual-test`: deterministic reference resolution only
 - `pixi run manual-test-pdf`: deterministic resolution plus local PDF linking
@@ -219,6 +227,7 @@ Important note:
 - The demo manuscript intentionally includes one over-claimed sentence for `@chelli2024`, so LLM-backed runs should surface at least one weak or review-needed rationale-fit example.
 - The repository includes `examples/reference_pdfs/` as a dedicated local-PDF drop folder for smoke tests.
 - The dashboard is now template-driven: Python writes `report_data.json`, and Quarto renders the HTML from a bundled or custom template.
+- The default citation review table is a built-in JavaScript component rather than an external table widget, so the default dashboard behavior is intentionally more opinionated than a generic data table.
 - If you previously ran an older demo, remove the corresponding `manual_test_output*` directory before rerunning so stale cached API responses do not confuse the results.
 - The `manual-test-llm*` tasks now use a running local Ollama instance and a pulled model such as `gemma3:4b`.
 - The `manual-test-openai*` tasks require `OPENAI_API_KEY` to be set.

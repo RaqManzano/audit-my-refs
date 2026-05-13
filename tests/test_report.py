@@ -132,8 +132,7 @@ class ReportTests(unittest.TestCase):
             ]
         }
 
-        with patch("ref_audit.dashboard_template._interactive_table_html", side_effect=lambda records: json.dumps(records)):
-            rendered = render_citation_table(data)
+        rendered = render_citation_table(data)
 
         self.assertIn("This claim is supported.", rendered)
         self.assertNotIn("@beta2021", rendered)
@@ -141,6 +140,9 @@ class ReportTests(unittest.TestCase):
         self.assertIn("PMID 123456", rendered)
         self.assertIn("PDF", rendered)
         self.assertIn("Clear", rendered)
+        self.assertIn("View details", rendered)
+        self.assertIn("citation-row", rendered)
+        self.assertIn("citation-detail-row", rendered)
 
     def test_render_question_panels_uses_all_when_legitimacy_is_100_percent(self) -> None:
         data = {
@@ -306,8 +308,10 @@ class ReportTests(unittest.TestCase):
                 )
 
             self.assertTrue((out_dir / "report_dashboard.css").exists())
+            self.assertTrue((out_dir / "report_dashboard.js").exists())
             self.assertTrue((out_dir / "icon-legitimacy.svg").exists())
             self.assertTrue((out_dir / "icon-rationale.svg").exists())
+            self.assertTrue((out_dir / "icon-key-metrics.svg").exists())
 
 
 if __name__ == "__main__":
