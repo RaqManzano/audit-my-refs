@@ -1,5 +1,7 @@
 # audit-my-refs
 
+[![tests](https://github.com/RaqManzano/audit-my-refs/actions/workflows/tests.yml/badge.svg)](https://github.com/RaqManzano/audit-my-refs/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![Pixi](https://img.shields.io/badge/managed%20with-pixi-6D28D9)](https://pixi.sh)
+
 Citation checking is often tedious and skipped, even though nowadays it is one of the clearest places where weak or AI-assisted misuse of references can show up in writing.`audit-my-refs` is an AI-assisted citation-audit tool for `.qmd` and `.Rmd` manuscripts. It was built to check whether references in scientific writing are appropriate for the claims they support (and if they are actually real).
 
 It links claims from a machine-readable manuscript (markdown-style) to entries in a `.bib` file, verifies references against scholarly databases such as `Crossref`, checks for local PDFs in common citation-manager folders, and otherwise retrieves abstracts from `Crossref` or `Europe PMC`. It then sends the relevant evidence to the chosen LLM, currently tested with `Ollama` and `gemma3:4b`, and produces a report auditing the manuscript’s references.
