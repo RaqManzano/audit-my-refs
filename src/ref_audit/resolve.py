@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import difflib
+import html
 import re
 from pathlib import Path
-from urllib.parse import quote
+from typing import Callable
 
 from ref_audit.http import JsonHttpClient
 from ref_audit.models import BibEntry, ResolvedReference
+from ref_audit.progress import ProgressLogger
 
 
 def normalize_text(value: str) -> str:
@@ -43,6 +45,13 @@ def split_author_string(author_text: str) -> list[str]:
     return [part.strip() for part in cleaned.split(" and ") if part.strip()]
 
 
+def clean_crossref_abstract(value: str) -> str:
+    cleaned = re.sub(r"<[^>]+>", " ", value)
+    cleaned = html.unescape(cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned
+
+
 def discover_default_pdf_dirs(home: Path | None = None) -> list[Path]:
     base = home or Path.home()
     candidates = [
@@ -60,6 +69,8 @@ class CrossrefClient:
         self.base_url = "https://api.crossref.org/works"
 
     def lookup_doi(self, doi: str) -> dict | None:
+        from urllib.parse import quote
+
         normalized = doi.strip()
         if not normalized:
             return None
@@ -157,35 +168,50 @@ class MetadataResolver:
         crossref: CrossrefClient | None = None,
         europe_pmc: EuropePMCClient | None = None,
         pdf_matcher: PdfMatcher | None = None,
+        logger: ProgressLogger | None = None,
+        enable_evidence_enrichment: bool = True,
     ) -> None:
         self.crossref = crossref or CrossrefClient()
         self.europe_pmc = europe_pmc or EuropePMCClient()
         self.pdf_matcher = pdf_matcher or PdfMatcher(None)
+        self.logger = logger
+        self.enable_evidence_enrichment = enable_evidence_enrichment
 
     def resolve_entry(self, citation_key: str, entry: BibEntry) -> ResolvedReference:
         if entry.doi:
+            started = self._start_step(citation_key, "checking Crossref DOI")
             work = self.crossref.lookup_doi(entry.doi)
+            self._finish_step(citation_key, "checking Crossref DOI", started, "match" if work else "no match")
             if work:
                 resolved = self._from_crossref(citation_key, entry, work)
                 resolved.metadata_match = self._metadata_match(entry, resolved)
-                self._enrich(resolved, entry)
-                resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, resolved)
+                self._maybe_enrich(citation_key, resolved, entry)
+                self._match_pdf(citation_key, entry, resolved)
                 return resolved
 
+        started = self._start_step(citation_key, "searching Crossref")
         candidates = self.crossref.search(
             title=entry.get("title"),
             author=entry.get("author"),
             year=entry.get("year"),
             rows=5,
         )
+        self._finish_step(citation_key, "searching Crossref", started, f"{len(candidates)} candidate(s)")
         if not candidates:
+            started = self._start_step(citation_key, "checking Europe PMC direct fallback")
             europe_pmc_resolved = self._resolve_from_europe_pmc(citation_key, entry)
+            self._finish_step(
+                citation_key,
+                "checking Europe PMC direct fallback",
+                started,
+                "match" if europe_pmc_resolved else "no match",
+            )
             if europe_pmc_resolved:
-                europe_pmc_resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, europe_pmc_resolved)
+                self._match_pdf(citation_key, entry, europe_pmc_resolved)
                 return europe_pmc_resolved
 
             resolved = ResolvedReference(citation_key=citation_key, notes=["No Crossref match found."])
-            resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, resolved)
+            self._match_pdf(citation_key, entry, resolved)
             return resolved
 
         if entry.doi:
@@ -193,36 +219,31 @@ class MetadataResolver:
             if doi_match:
                 resolved = self._from_crossref(citation_key, entry, doi_match)
                 resolved.metadata_match = self._metadata_match(entry, resolved)
-                self._enrich(resolved, entry)
-                resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, resolved)
+                self._maybe_enrich(citation_key, resolved, entry)
+                self._match_pdf(citation_key, entry, resolved)
                 return resolved
 
         exact_match = self._match_by_exact_metadata(entry, candidates)
         if exact_match:
             resolved = self._from_crossref(citation_key, entry, exact_match)
             resolved.metadata_match = self._metadata_match(entry, resolved)
-            self._enrich(resolved, entry)
-            resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, resolved)
+            self._maybe_enrich(citation_key, resolved, entry)
+            self._match_pdf(citation_key, entry, resolved)
             return resolved
 
-        scored_candidates = [
-            (self._score_candidate(entry, candidate), candidate) for candidate in candidates
-        ]
+        scored_candidates = [(self._score_candidate(entry, candidate), candidate) for candidate in candidates]
         scored_candidates.sort(key=lambda item: item[0], reverse=True)
         top_score, top_candidate = scored_candidates[0]
         second_score = scored_candidates[1][0] if len(scored_candidates) > 1 else 0.0
         if top_score < 0.7 or second_score >= top_score - 0.03:
-            resolved = ResolvedReference(
-                citation_key=citation_key,
-                notes=["Reference resolution was ambiguous."],
-            )
-            resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, resolved)
+            resolved = ResolvedReference(citation_key=citation_key, notes=["Reference resolution was ambiguous."])
+            self._match_pdf(citation_key, entry, resolved)
             return resolved
 
         resolved = self._from_crossref(citation_key, entry, top_candidate)
         resolved.metadata_match = self._metadata_match(entry, resolved)
-        self._enrich(resolved, entry)
-        resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, resolved)
+        self._maybe_enrich(citation_key, resolved, entry)
+        self._match_pdf(citation_key, entry, resolved)
         return resolved
 
     def _resolve_from_europe_pmc(self, citation_key: str, entry: BibEntry) -> ResolvedReference | None:
@@ -233,6 +254,29 @@ class MetadataResolver:
         resolved = self._from_europe_pmc(citation_key, entry, record)
         resolved.metadata_match = self._metadata_match(entry, resolved)
         return resolved
+
+    def _maybe_enrich(self, citation_key: str, resolved: ResolvedReference, entry: BibEntry) -> None:
+        if not self.enable_evidence_enrichment or resolved.abstract_available:
+            return
+        started = self._start_step(citation_key, "checking Europe PMC enrichment")
+        self._enrich(resolved, entry)
+        detail = "abstract found" if resolved.abstract_available else "no abstract"
+        self._finish_step(citation_key, "checking Europe PMC enrichment", started, detail)
+
+    def _match_pdf(self, citation_key: str, entry: BibEntry, resolved: ResolvedReference) -> None:
+        started = self._start_step(citation_key, "checking local PDFs")
+        resolved.local_pdf_path = self.pdf_matcher.match(citation_key, entry, resolved)
+        self._finish_step(citation_key, "checking local PDFs", started, "matched" if resolved.local_pdf_path else "no match")
+
+    def _start_step(self, citation_key: str, label: str) -> float | None:
+        if self.logger is None:
+            return None
+        return self.logger.start(f"  - {citation_key}: {label} ...")
+
+    def _finish_step(self, citation_key: str, label: str, started_at: float | None, detail: str = "") -> None:
+        if self.logger is None or started_at is None:
+            return
+        self.logger.done(f"  - {citation_key}: {label} ...", started_at, detail)
 
     def _match_by_doi(self, doi: str, candidates: list[dict]) -> dict | None:
         normalized_doi = doi.strip().lower()
@@ -259,12 +303,7 @@ class MetadataResolver:
             if issued and issued[0]:
                 candidate_year = str(issued[0][0])
 
-            if (
-                entry_title
-                and candidate_title == entry_title
-                and candidate_author == entry_author
-                and candidate_year == entry_year
-            ):
+            if entry_title and candidate_title == entry_title and candidate_author == entry_author and candidate_year == entry_year:
                 exact_matches.append(candidate)
 
         if len(exact_matches) == 1:
@@ -277,9 +316,9 @@ class MetadataResolver:
             return
 
         resolved.pmid = resolved.pmid or str(record.get("pmid", "")).strip()
-        abstract = record.get("abstractText", "") or ""
-        if abstract:
-            resolved.abstract_text = abstract.strip()
+        abstract = str(record.get("abstractText", "") or "").strip()
+        if abstract and len(abstract) > len(resolved.abstract_text):
+            resolved.abstract_text = abstract
 
         if record.get("pmcid"):
             resolved.record_url = f"https://europepmc.org/article/PMC/{record['pmcid']}"
@@ -307,7 +346,8 @@ class MetadataResolver:
             year = str(issued[0][0])
 
         doi = work.get("DOI", "") or entry.doi
-        resolved = ResolvedReference(
+        abstract = clean_crossref_abstract(str(work.get("abstract", "") or ""))
+        return ResolvedReference(
             citation_key=citation_key,
             reference_exists=True,
             metadata_match=False,
@@ -315,9 +355,9 @@ class MetadataResolver:
             resolved_authors=authors,
             resolved_year=year,
             doi=doi.strip(),
+            abstract_text=abstract,
             doi_url=f"https://doi.org/{doi.strip()}" if doi else "",
         )
-        return resolved
 
     def _from_europe_pmc(self, citation_key: str, entry: BibEntry, record: dict) -> ResolvedReference:
         title = str(record.get("title", "")).strip() or entry.get("title")
@@ -354,9 +394,7 @@ class MetadataResolver:
         entry_title = normalize_text(entry.get("title"))
         resolved_title = normalize_text(resolved.resolved_title)
         title_ratio = difflib.SequenceMatcher(None, entry_title, resolved_title).ratio()
-        author_match = first_author_last_name(entry.get("author")) == first_author_last_name(
-            " and ".join(resolved.resolved_authors)
-        )
+        author_match = first_author_last_name(entry.get("author")) == first_author_last_name(" and ".join(resolved.resolved_authors))
         year_match = not entry.get("year") or entry.get("year") == resolved.resolved_year
         return title_ratio >= 0.85 and author_match and year_match
 

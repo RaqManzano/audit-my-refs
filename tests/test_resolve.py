@@ -20,6 +20,7 @@ class FakeCrossref:
                 "author": [{"given": "Alice", "family": "Smith"}],
                 "issued": {"date-parts": [[2020]]},
                 "DOI": doi,
+                "abstract": "<jats:p>Crossref abstract text.</jats:p>",
             }
         return None
 
@@ -78,13 +79,14 @@ class ResolveTests(unittest.TestCase):
         fixture = Path(__file__).parent / "fixtures" / "references.bib"
         self.entries = parse_bibtex_file(fixture)
 
-    def test_resolves_by_doi_and_enriches(self) -> None:
+    def test_resolves_by_doi_and_uses_crossref_abstract_without_enrichment(self) -> None:
         resolver = MetadataResolver(crossref=FakeCrossref(), europe_pmc=FakeEuropePMC(), pdf_matcher=PdfMatcher(None))
         resolved = resolver.resolve_entry("smith2020", self.entries["smith2020"])
 
         self.assertTrue(resolved.reference_exists)
         self.assertTrue(resolved.metadata_match)
-        self.assertEqual(resolved.pmid, "111111")
+        self.assertEqual(resolved.abstract_text, "Crossref abstract text.")
+        self.assertEqual(resolved.pmid, "")
         self.assertTrue(resolved.abstract_available)
 
     def test_resolves_by_search(self) -> None:

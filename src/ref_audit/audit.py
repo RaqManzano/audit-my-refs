@@ -5,12 +5,10 @@ from pathlib import Path
 
 from ref_audit.bibtex import format_bib_reference, parse_bibtex_file
 from ref_audit.cache import FileCache
+from ref_audit.http import JsonHttpClient
 from ref_audit.models import AuditRow, BibEntry, CitationMention, RationaleResult, ResolvedReference
 from ref_audit.parse import parse_manuscript
-from ref_audit.reason import build_rationale
-from ref_audit.report import write_report, write_results_csv
-from ref_audit.resolve import CrossrefClient, EuropePMCClient, MetadataResolver, PdfMatcher
-from ref_audit.http import JsonHttpClient
+from ref_audit.progress import ProgressLogger
 from ref_audit.providers import (
     DisabledRationaleProvider,
     OllamaProvider,
@@ -18,6 +16,9 @@ from ref_audit.providers import (
     ProviderError,
     RationaleProvider,
 )
+from ref_audit.reason import build_rationale
+from ref_audit.report import write_report, write_results_csv
+from ref_audit.resolve import CrossrefClient, EuropePMCClient, MetadataResolver, PdfMatcher
 
 
 @dataclass(slots=True)
@@ -42,25 +43,75 @@ class AuditPipeline:
     ) -> None:
         self.config = config
         self.cache = FileCache(config.cache_dir or (config.out_dir / ".cache"))
-        self.resolver = resolver or self._build_resolver()
+        self.logger = ProgressLogger()
         self.provider = provider if provider is not None else self._build_provider()
+        self.resolver = resolver or self._build_resolver()
 
     def run(self) -> list[AuditRow]:
-        mentions = parse_manuscript(self.config.manuscript_path)
-        bib_entries = parse_bibtex_file(self.config.bib_path)
-        rows: list[AuditRow] = []
+        overall_started = self.logger.start("Running citation audit ...")
 
-        for mention in mentions:
+        started = self.logger.start(f"Reading manuscript: {self.config.manuscript_path.name} ...")
+        mentions = parse_manuscript(self.config.manuscript_path)
+        unique_keys = len({mention.citation_key for mention in mentions})
+        self.logger.done(
+            f"Reading manuscript: {self.config.manuscript_path.name} ...",
+            started,
+            f"{len(mentions)} sentence-citation pair(s), {unique_keys} unique citation key(s)",
+        )
+
+        started = self.logger.start(f"Loading bibliography: {self.config.bib_path.name} ...")
+        bib_entries = parse_bibtex_file(self.config.bib_path)
+        self.logger.done(
+            f"Loading bibliography: {self.config.bib_path.name} ...",
+            started,
+            f"{len(bib_entries)} entries",
+        )
+
+        rows: list[AuditRow] = []
+        resolved_cache: dict[str, ResolvedReference] = {}
+        total_mentions = len(mentions)
+        for index, mention in enumerate(mentions, start=1):
             entry = bib_entries.get(mention.citation_key)
+            prefix = f"[{index}/{total_mentions}] {mention.citation_key}"
             if entry is None:
+                self.logger.info(f"{prefix}: bibliography entry missing; marking unresolved.", tone="warn")
                 rows.append(self._row_for_missing_entry(mention))
                 continue
 
-            resolved = self.resolver.resolve_entry(mention.citation_key, entry)
-            rationale = build_rationale(mention.sentence_text, resolved, self.provider)
+            started = self.logger.start(f"{prefix}: resolving reference ...")
+            if mention.citation_key in resolved_cache:
+                resolved = resolved_cache[mention.citation_key]
+                resolve_detail = f"{_derive_legitimacy_status(resolved)}; reused cached resolution"
+            else:
+                resolved = self.resolver.resolve_entry(mention.citation_key, entry)
+                resolved_cache[mention.citation_key] = resolved
+                resolve_detail = _derive_legitimacy_status(resolved)
+            self.logger.done(f"{prefix}: resolving reference ...", started, resolve_detail)
+
+            if self._rationale_evaluation_active():
+                started = self.logger.start(
+                    f"{prefix}: checking rationale with {self.config.model_name} ({self.config.model_provider}) ..."
+                )
+                rationale = build_rationale(mention.sentence_text, resolved, self.provider)
+                self.logger.done(
+                    f"{prefix}: checking rationale with {self.config.model_name} ({self.config.model_provider}) ...",
+                    started,
+                    f"fit={rationale.rationale_fit}, confidence={rationale.confidence}",
+                )
+            else:
+                rationale = build_rationale(mention.sentence_text, resolved, self.provider)
+                self.logger.info(
+                    f"{prefix}: rationale step skipped ({self.config.model_provider}).",
+                    tone="muted",
+                )
+
             rows.append(self._build_row(mention, entry, resolved, rationale))
 
+        started = self.logger.start("Writing results.csv ...")
         write_results_csv(rows, self.config.out_dir / "results.csv")
+        self.logger.done("Writing results.csv ...", started)
+
+        started = self.logger.start("Writing report ...")
         write_report(
             rows,
             self.config.manuscript_path,
@@ -71,6 +122,8 @@ class AuditPipeline:
             model_provider=self.config.model_provider,
             model_name=self.config.model_name,
         )
+        self.logger.done("Writing report ...", started)
+        self.logger.done("Running citation audit ...", overall_started)
         return rows
 
     def _build_resolver(self) -> MetadataResolver:
@@ -79,6 +132,8 @@ class AuditPipeline:
             crossref=CrossrefClient(http_client=http_client),
             europe_pmc=EuropePMCClient(http_client=http_client),
             pdf_matcher=PdfMatcher(self.config.pdf_dir),
+            logger=self.logger,
+            enable_evidence_enrichment=self._rationale_evaluation_active(),
         )
 
     def _build_provider(self) -> RationaleProvider | None:
