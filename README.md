@@ -128,9 +128,17 @@ Important output columns now include:
 
 ## Testing
 
+Run the unit test suite locally with:
+
 ```bash
 pixi run test
 ```
+
+A GitHub Actions workflow is also included at `.github/workflows/tests.yml`. It uses Pixi in CI and currently runs:
+
+- `pixi run test`
+- `pixi run manual-test-pdf`
+
 
 ## Manual test
 

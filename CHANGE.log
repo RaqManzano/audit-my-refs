@@ -56,3 +56,9 @@ Key metrics dashboard icon and runtime dependency notes
 Rationale:
 - Added a dedicated icon for the key-metrics card so the top dashboard row uses a consistent visual language across all three summary panels.
 - Clarified in the documentation that OpenAI is an external API dependency and Ollama is an external local runtime, rather than implying either is fully managed by Pixi.
+
+Pixi-based GitHub Actions workflow
+Rationale:
+- Added a GitHub Actions workflow that uses Pixi rather than a separate pip-only setup so CI mirrors the local development workflow more closely.
+- The workflow runs both the unit test suite and a deterministic PDF smoke test, giving a lightweight end-to-end check without requiring any LLM runtime.
+
