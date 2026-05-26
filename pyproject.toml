@@ -8,8 +8,12 @@ version = "0.1.0"
 description = "Semi-automated citation audit tool for Quarto and R Markdown manuscripts"
 readme = "README.md"
 requires-python = ">=3.11"
+license = { text = "MIT" }
 authors = [
   { name = "OpenAI Codex" }
+]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
 ]
 dependencies = [
   "certifi>=2024.0.0",
