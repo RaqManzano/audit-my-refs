@@ -1,18 +1,13 @@
 # audit-my-refs
 
-`audit-my-refs` is a semi-automated citation audit tool for `.qmd` and `.Rmd` manuscripts. It checks whether cited references are real, links citations back to the manuscript source, and generates a grounded support rationale from retrieved abstract text when evidence is available.
+Citation checking is often tedious and skipped, even though nowadays it is one of the clearest places where weak or AI-assisted misuse of references can show up in writing.`audit-my-refs` is an AI-assisted citation-audit tool for `.qmd` and `.Rmd` manuscripts. It was built to check whether references in scientific writing are appropriate for the claims they support (and if they are actually real).
 
-This tool assists review. It does not certify that a scientific claim is true, and it does not replace human judgment.
+It links claims from a machine-readable manuscript (markdown-style) to entries in a `.bib` file, verifies references against scholarly databases such as `Crossref`, checks for local PDFs in common citation-manager folders, and otherwise retrieves abstracts from `Crossref` or `Europe PMC`. It then sends the relevant evidence to the chosen LLM, currently tested with `Ollama` and `gemma3:4b`, and produces a report auditing the manuscript’s references.
+
+**The tool is meant to support review, not replace it.** Authors still should still perform their role and check their job is up to standards.
 
 Developed with the help of OpenAI Codex.
 
-## Why this design
-
-- Reference existence and metadata matching are deterministic and API-backed.
-- Support is represented as a rationale plus an explicit fit category, not a binary verdict.
-- The model backend is provider-agnostic by design, with local open models through Ollama as the default example path.
-- The report layer is template-driven: Python writes structured data and Quarto handles presentation, with the citation details table implemented as a built-in JavaScript review component in the default dashboard.
-- Local PDFs improve traceability, but v1 does not extract evidence text from them.
 
 ## Installation with pixi
 
@@ -79,6 +74,8 @@ audit-my-refs audit \
   --model-provider none
 ```
 
+The CLI prints timed progress messages for the main audit stages, including manuscript parsing, bibliography loading, metadata resolution, rationale generation, CSV writing, and report rendering.
+
 ## Input conventions
 
 - Manuscript files must be `.qmd` or `.Rmd`.
@@ -105,7 +102,8 @@ Important output columns now include:
 
 ## Limitations
 
-- v1 uses abstract text only for rationale generation.
+- v1 uses abstract text only for rationale generation, preferring Crossref abstracts and falling back to Europe PMC when needed.
+- The tool helps shortlist citations for review; it does not certify that a claim is correct or that a source has been interpreted properly.
 - Paywalled and unavailable full text limit evidence quality.
 - Local PDFs are linked when available, but they are not machine-read in v1.
 - Ambiguous metadata matches are flagged for manual review rather than forced into a guess.
